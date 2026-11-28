@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -15,15 +16,31 @@ import time
 import offline_workstation as launcher
 
 
-def catalog(token=None):
-    connection = HTTPConnection("127.0.0.1", launcher.BACKEND_PORT, timeout=5)
+def request(path, token=None, *, body=None, raw=False):
+    connection = HTTPConnection("127.0.0.1", launcher.BACKEND_PORT, timeout=10)
     try:
         headers = {"Authorization": f"Bearer {token}"} if token else {}
-        connection.request("GET", "/api/providers", headers=headers)
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        connection.request("GET" if body is None else "POST", path,
+                           None if body is None else json.dumps(body), headers)
         response = connection.getresponse()
-        return response.status, json.load(response)
+        return response.status, response.read().decode() if raw else json.load(response)
     finally:
         connection.close()
+
+
+def exercise_chat(token, provider_id):
+    code, chat = request("/api/conversations", token, body={"provider_id": provider_id})
+    assert code == 201, code
+    base = f"/api/conversations/{chat['id']}"
+    code, turn = request(f"{base}/messages", token, body={"content": "Explain the Nyquist rate."})
+    assert code == 202, code
+    message_id = turn["assistant_message_id"]
+    code, frames = request(f"{base}/messages/{message_id}/stream", token, raw=True)
+    assert code == 200 and "event: token" in frames and "event: done" in frames
+    assert '"status": "complete"' in frames
+    return message_id
 
 
 def main():
@@ -41,7 +58,8 @@ def main():
         root = Path(temporary)
         fake = root / "ollama"
         fake.write_text(f"#!{sys.executable}\n" + """
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 import json
 
 class Fixture(BaseHTTPRequestHandler):
@@ -56,7 +74,34 @@ class Fixture(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(json.dumps(value).encode())
 
-HTTPServer(("127.0.0.1", 11434), Fixture).serve_forever()
+    def do_POST(self):
+        if self.path != "/api/chat":
+            self.send_error(404)
+            return
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        conversation = json.dumps(payload["messages"])
+        if not payload["stream"] or payload["model"] != "qwen2.5-coder:14b" or "Nyquist rate" not in conversation:
+            self.send_error(400)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.end_headers()
+        for entry in [
+            {"message": {"content": "Sample at "}, "done": False},
+            {"message": {"content": "twice the signal bandwidth."}, "done": False},
+            {"done": True},
+        ]:
+            self.wfile.write((json.dumps(entry) + chr(10)).encode())
+            self.wfile.flush()
+
+class LoopbackFixture(ThreadingHTTPServer):
+    def server_bind(self):
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
+server = LoopbackFixture(("127.0.0.1", 11434), Fixture)
+print("Scripted Ollama fixture bound to IPv4 loopback", flush=True)
+server.serve_forever()
 """)
         fake.chmod(0o700)
         profile = root / "profile"
@@ -79,10 +124,11 @@ HTTPServer(("127.0.0.1", 11434), Fixture).serve_forever()
                         if time.monotonic() >= deadline:
                             raise RuntimeError("Fixture backend did not become ready") from error
                         time.sleep(0.2)
-                assert catalog()[0] == 401
+                assert request("/api/providers")[0] == 401
                 token = (profile / "owner.token").read_text().strip()
-                status, providers = catalog(token)
+                status, providers = request("/api/providers", token)
                 assert status == 200 and [row["model"] for row in providers] == ["qwen2.5-coder:14b"]
+                answer_id = exercise_chat(token, providers[0]["id"])
             finally:
                 if process.poll() is None:
                     process.terminate()
@@ -99,6 +145,9 @@ HTTPServer(("127.0.0.1", 11434), Fixture).serve_forever()
                         output += f"\n{path.name}: {path.read_text(errors='replace')[-1200:]}"
                     print("::error title=Launcher fixture startup::" + output[-3500:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))
         assert process.returncode == 130
+        with sqlite3.connect(profile / "personal_codex.db") as database:
+            saved = database.execute("SELECT status, content FROM messages WHERE id=?", (answer_id,)).fetchone()
+            assert saved == ("complete", "Sample at twice the signal bandwidth."), saved
         for port in (launcher.BACKEND_PORT, launcher.OLLAMA_PORT):
             try:
                 with socket.create_connection(("127.0.0.1", port), timeout=2):
@@ -106,7 +155,7 @@ HTTPServer(("127.0.0.1", 11434), Fixture).serve_forever()
             except ConnectionRefusedError:
                 pass
     print(f"Runtime under test: {'bundled Daily' if args.daily else 'source'}")
-    print("Offline launcher started the private backend, selected the sole fixture model, and stopped both listeners.")
+    print("Offline launcher started the private backend, streamed and persisted a scripted answer, and stopped both listeners.")
 
 
 if __name__ == "__main__":
