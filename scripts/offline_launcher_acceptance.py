@@ -75,10 +75,16 @@ class Fixture(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(value).encode())
 
     def do_POST(self):
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/api/show" and payload.get("model") == "qwen2.5-coder:14b":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"capabilities":["completion"]}')
+            return
         if self.path != "/api/chat":
             self.send_error(404)
             return
-        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         conversation = json.dumps(payload["messages"])
         if not payload["stream"] or payload["model"] != "qwen2.5-coder:14b" or "Nyquist rate" not in conversation:
             self.send_error(400)
