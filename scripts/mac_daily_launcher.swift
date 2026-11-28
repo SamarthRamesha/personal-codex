@@ -64,7 +64,7 @@ import Darwin
                 if self.stopping {
                     NSApp.reply(toApplicationShouldTerminate: true)
                 } else if ended.terminationStatus == 0 {
-                    try? files.removeItem(at: logURL)
+                    try? FileManager.default.removeItem(at: logURL)
                     NSApp.terminate(nil)
                 } else {
                     let handle = try? FileHandle(forReadingFrom: logURL)
@@ -156,7 +156,12 @@ if CommandLine.arguments.dropFirst().first == "--check-layout" {
     _ = try launcherPaths()
     exit(0)
 }
-let launcher = DailyLauncher()
-NSApplication.shared.setActivationPolicy(.accessory)
-NSApplication.shared.delegate = launcher
-NSApplication.shared.run()
+// The executable entry point runs on the main thread. Keep the headless
+// PDF command above independent of AppKit's event loop.
+MainActor.assumeIsolated {
+    let launcher = DailyLauncher()
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    app.delegate = launcher
+    withExtendedLifetime(launcher) { app.run() }
+}
