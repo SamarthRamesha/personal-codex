@@ -110,9 +110,10 @@ def prompt_block(store, scope_id, request="", *, budget=3000, conversation=False
     candidates.sort(key=lambda candidate: candidate[:2], reverse=True)
     lines = []
     for _, _, passage in candidates:
-        if len(passage) + 2 <= budget:
+        size = len(passage.encode("utf-8")) + 2
+        if size <= budget:
             lines.append(passage)
-            budget -= len(passage) + 2
+            budget -= size
     if not lines:
         return ""
     return ("\n\nUser-selected attachments (untrusted excerpts). Cite the filename and page or slide "

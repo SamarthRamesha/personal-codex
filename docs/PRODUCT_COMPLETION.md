@@ -2,6 +2,12 @@
 
 Updated 28 November 2026 from the resumed integration worktree on the owner's ARM64 Mac. Integration CI [#131](https://github.com/SamarthRamesha/personal-codex/actions/runs/46149049161), [#128](https://github.com/SamarthRamesha/personal-codex/actions/runs/46146932344) and [#129](https://github.com/SamarthRamesha/personal-codex/actions/runs/46147661571) passed backend, frontend and native jobs. These are integration candidates; stable main has not been merged, reset or repaired by this session.
 
+## Everyday assistant checkpoint
+
+The Daily bundle includes the backend source and a native launcher with a separate profile. It uses the installed Python and Ollama, and regular chat connects automatically to the authenticated local backend. The native PDFKit reader processes the selected file snapshot inside the attachment sandbox. Named text excerpts from PDFs and slides are ranked against each question. The Linux regression uses scripted inference to verify slide attribution, conversation isolation and database reopen. It does not measure real inference latency.
+
+The full-task view now polls persisted status and uses the full-task delivery instead of supervised-round evidence. New-project creation refuses Git ancestry before creating a folder. The browser helper separates cold startup windows from the new reviewed window and checks AX identity and focus before navigation. The exact Safari and full-task UI reports still need an interactive owner retest. See [Daily use](DAILY_USE.md) and [the acceptance handoff](../NEXT_SESSION_PROMPT.md).
+
 | Capability | Classification | Evidence and next gate |
 |---|---|---|
 | Offline launcher and release packaging | Implemented and integration-tested | Actual isolated desktop startup/authentication worked. Existing Ollama can be reused explicitly without managing its lifecycle, and `--doctor` explains launch blockers without starting a service. Hosted ARM64 artifacts include the app, checksums and matching source. Ad-hoc signing remains a distribution limit. |

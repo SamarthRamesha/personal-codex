@@ -34,6 +34,9 @@ export function NewProjectDialog({ initialPrompt, existing, close, created }: {
     <label>What should Personal Codex build?<textarea aria-label="Project request" value={prompt} maxLength={2400}
       disabled={busy} onChange={event => setPrompt(event.target.value)}/></label>
     <div className="button-row">
+      {!existing&&<button className="primary" disabled={busy||!name.trim()} onClick={()=>attempt(async()=>{
+        setDestination(await chooseProjectFolder(name.trim(),false,true)??'');
+      })}>Use my private Projects folder</button>}
       <button disabled={busy || (!existing&&!name.trim())} onClick={() => attempt(async () => {
         setDestination(await chooseProjectFolder(existing?'':name.trim(),existing) ?? '');
       })}><Folder size={15}/>{existing?'Choose Git project in Finder':'Choose location in Finder'}</button>

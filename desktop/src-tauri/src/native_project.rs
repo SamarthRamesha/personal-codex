@@ -109,16 +109,27 @@ fn project_selection(_: std::path::PathBuf, _: String, _: bool, _: u64) -> Resul
 }
 
 #[tauri::command]
-pub(super) async fn choose_project_folder(app: AppHandle, name: String, existing: bool, state: State<'_, Arc<Bridge>>) -> Result<Option<String>, String> {
+pub(super) async fn choose_project_folder(app: AppHandle, name: String, existing: bool, managed: bool, state: State<'_, Arc<Bridge>>) -> Result<Option<String>, String> {
     let connection = snapshot(&state)?;
     if state.native_grant.is_none() || state.offline_base.as_deref() != Some(connection.base.as_str().trim_end_matches('/')) {
         return Err("Use the offline desktop launcher to create a project".into());
     }
     if (existing && !name.is_empty()) || (!existing && !valid_name(&name)) { return Err("Enter up to 60 letters, digits, spaces, hyphens or underscores".into()); }
     *state.project_selection.lock().map_err(|_| "Folder selection unavailable")? = None;
-    let title = if existing { "Choose an existing Git project" } else { "Choose a parent folder for the new project" };
-    let selection = pick_paths(&app, title, true, 1).await?.pop()
-        .map(|path| project_selection(path, name, existing, connection.generation)).transpose()?;
+    let parent = if managed {
+        if existing { return Err("Choose an existing project in Finder".into()); }
+        let profile = state.offline_token_file.as_deref().and_then(std::path::Path::parent)
+            .ok_or("Private Projects folder is unavailable")?;
+        let path = profile.join("projects");
+        if !path.symlink_metadata().is_ok_and(|info| info.is_dir()) {
+            return Err("Private Projects folder is unavailable. Choose another location in Finder.".into());
+        }
+        Some(path)
+    } else {
+        let title = if existing { "Choose an existing Git project" } else { "Choose a parent folder for the new project" };
+        pick_paths(&app, title, true, 1).await?.pop()
+    };
+    let selection = parent.map(|path| project_selection(path, name, existing, connection.generation)).transpose()?;
     if snapshot(&state)?.generation != connection.generation {
         return Err("Connection changed during selection".into());
     }

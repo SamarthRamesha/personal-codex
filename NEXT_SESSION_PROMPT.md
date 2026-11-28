@@ -1,14 +1,10 @@
-# Personal Codex · owner acceptance handoff
+# Personal Codex Daily acceptance handoff
 
-Start from the published tip of `personal-codex/codex-integration` and its matching ARM64 GitHub artifact. Run the owner checklist with an isolated profile and disposable projects. Keep the current Automation Preview and permissions in place. [Owner testing guide](docs/FINAL_TESTING_GUIDE.md)
+Start from the published integration branch and the matching ARM64 artifact. Open **Personal Codex Daily.app** from a separate folder. Follow the [daily guide](docs/DAILY_USE.md) and preserve older apps and profiles.
 
-This release adds replacement proposals and fresh approvals after discard or cancellation, correction of saved project notes, and selection of declared npm checks into the existing approval flow. It retains launch-time installed-model selection, a selectable model for live calculator acceptance and archive checksum verification. [Product completeness and evidence](docs/PRODUCT_COMPLETION.md) Earlier verified browser demonstrations used scripted inference. Hosted CI also uses scripted inference.
+1. On the M3 with an installed model, test a first launch, real streaming chat, Stop, regenerate and reopen. Time a cold and a warm answer with the model name recorded. Use a synthetic PDF and deck to test extraction, page or slide citations, a worked example and a quiz follow-up. Reopen the study conversation and check isolation.
+2. In the private Projects folder, run a disposable task and verify that delivery status, tests and history update without refreshing. Test cancellation and resume. Try an existing Git checkout as the parent for a new project and confirm refusal.
+3. Run the [synthetic Mac acceptance procedure](docs/MAC_ACCEPTANCE_RUNBOOK.md), including Safari when fully quit and when already running, example.com origin and existing-tab preservation, plus selected-window OCR. Use only owner-granted permissions.
+4. JARVIS is described in the [deployment plan](DEPLOYMENT.md). Live readiness and deployment still require an authorized connection and explicit approval. Ordinary Mac operation uses the local profile.
 
-## Remaining gates in order
-
-1. On the M3, launch with a cached Ollama model. No paid AI service is required; the launcher seeds the local providers, and any other installed tag can be selected with `--model`. Run `scripts/offline_workstation.py --doctor` first. Verify streaming, stop, regeneration, model switching when two models are cached, and persisted chat and search.
-2. Run the real calculator fixture and the reviewed coding and delivery checklist. Keep failure, repair, test and resume receipts with the candidate commit.
-3. Run the Mac automation acceptance stages against synthetic fixtures. Record Accessibility, controls, scrolling, OCR, protected-window refusal, new-browser-window isolation and exact one-use approvals independently.
-4. Review the JARVIS deployment requirements with the owner. The host is reported online. This workspace had no authorized connection available. Deployment, private HTTPS routing and the persistent worker require separate approval and target verification. [Deployment plan](DEPLOYMENT.md)
-
-Commit and push explicitly only to `personal-codex/codex-integration`. Preserve the unresolved `main` incident, model caches, application profiles, private checkpoints and the approved preview. Never read, edit, stage, delete or upload `personal-codex-diagnostic.txt`. Preserve `web/style.css`, `web/chat.js`, `.recovery-backup/`, `.safety/`, `diagnostics/` and `SESSION_HANDOFF.md`. The owner grants Mac permissions. Preserve TCC and all JARVIS family services.
+Push explicitly only to personal-codex/codex-integration. Preserve main and R-36, existing data, private checkpoints, the independent calculator and the permission-approved Automation Preview. Never access or stage personal-codex-diagnostic.txt. Leave TCC and JARVIS family services under owner control.

@@ -54,6 +54,9 @@ export function FullTaskDialog({initialPrompt,project,initialMode,provider,close
     {project&&<option value="registered">Use {project.name}</option>}</select></label>}
     {!chosen&&<>{mode==='new'&&<label>Project name<input value={name} maxLength={60} disabled={!!busy}
       onChange={e=>{setName(e.target.value);setDestination('');}}/></label>}
+      {mode==='new'&&<button className="primary" disabled={!!busy||!name.trim()} onClick={()=>action('Preparing private project…',async()=>{
+        setDestination(await chooseProjectFolder(name.trim(),false,true)??'');
+      })}>Use my private Projects folder</button>}
       <button disabled={!!busy||(mode==='new'&&!name.trim())} onClick={()=>action('Choosing folder…',async()=>{
         setDestination(await chooseProjectFolder(mode==='new'?name.trim():'',mode==='existing')??'');
       })}><Folder size={15}/>{mode==='new'?'Choose destination in Finder':'Choose Git project in Finder'}</button>

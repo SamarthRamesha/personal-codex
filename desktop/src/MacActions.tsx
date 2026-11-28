@@ -16,8 +16,8 @@ export function MacActionReview({preview,busy,confirm,cancel}:{preview:MacAction
   </section>;
 }
 
-export function MacActions({close}:{close:()=>void}){
-  const [query,setQuery]=useState(''),[apps,setApps]=useState<MacApp[]>([]),[preview,setPreview]=useState<MacActionPreview|null>(null);
+export function MacActions({close,initialQuery=""}:{close:()=>void;initialQuery?:string}){
+  const [query,setQuery]=useState(initialQuery),[apps,setApps]=useState<MacApp[]>([]),[preview,setPreview]=useState<MacActionPreview|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState('');
   useEffect(()=>{
     let stale=false;const timer=setTimeout(()=>{invoke<MacApp[]>('mac_applications',{query}).then(items=>{if(!stale)setApps(items);})

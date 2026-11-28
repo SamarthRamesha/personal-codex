@@ -42,8 +42,8 @@ function unpack<T>(reply:Reply):T {
 export const native=isTauri();
 export const OFFLINE_BACKEND='http://127.0.0.1:8787';
 export async function offlineSession(){return native ? await invoke<string | null>('offline_session') : null;}
-export async function chooseProjectFolder(name: string, existing = false) {
-  return invoke<string | null>('choose_project_folder', {name, existing});
+export async function chooseProjectFolder(name: string, existing = false, managed = false) {
+  return invoke<string | null>('choose_project_folder', {name, existing, managed});
 }
 export async function createSelectedProject(destination: string) {
   return unpack<Project>(await invoke<Reply>('create_selected_project', {destination}));
