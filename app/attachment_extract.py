@@ -27,6 +27,7 @@ class MissingPDFExtractor(ValueError):
 class NoPDFText(ValueError):
     pass
 
+
 def local_name(tag):
     return tag.rsplit("}", 1)[-1]
 
@@ -45,6 +46,38 @@ def xml(archive, path):
     return ET.fromstring(data)
 
 
+def presentation_order(archive, names):
+    presentation = "ppt/presentation.xml"
+    rels = "ppt/_rels/presentation.xml.rels"
+    if presentation not in names and rels not in names:
+        # Minimal local exports may omit both package parts.
+        slides = (name for name in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", name))
+        return sorted(slides, key=lambda name: int(re.search(r"\d+", name).group()))
+
+    targets = {}
+    for relationship in nodes(xml(archive, rels), "Relationship"):
+        if relationship.get("TargetMode", "Internal") != "Internal" or not relationship.get("Type", "").endswith("/slide"):
+            continue
+        identifier = relationship.get("Id")
+        target = relationship.get("Target", "")
+        if target.startswith("/ppt/"):
+            target = target[1:]
+        else:
+            target = "ppt/" + target
+        if not identifier or identifier in targets or not re.fullmatch(r"ppt/slides/slide\d+\.xml", target):
+            raise ValueError("Invalid slide relationship")
+        targets[identifier] = target
+
+    ordered = []
+    for slide in nodes(xml(archive, presentation), "sldId"):
+        identifier = next((value for key, value in slide.attrib.items()
+                           if key.startswith("{") and local_name(key) == "id"), None)
+        if identifier not in targets or targets[identifier] not in names:
+            raise ValueError("Slide order points to a missing internal slide")
+        ordered.append(targets[identifier])
+    return ordered
+
+
 def office(path):
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
@@ -55,8 +88,7 @@ def office(path):
             paragraphs = ("".join(str(t.text or "") for t in nodes(p, "t")) for p in nodes(doc, "p"))
             return "\n".join(line for line in paragraphs if line)[:MAX_TEXT]
         if path.suffix.lower() == ".pptx":
-            slides = sorted((name for name in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", name)),
-                            key=lambda name: int(re.search(r"\d+", name).group()))
+            slides = presentation_order(archive, set(names))
             return labeled_excerpt(
                 ((f"Slide {number}", "\n".join(node.text or "" for node in nodes(xml(archive, name), "t")))
                  for number, name in enumerate(slides[:48], 1)),

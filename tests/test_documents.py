@@ -44,6 +44,23 @@ class DocumentTests(unittest.TestCase):
         self.assertIn("distance divided by speed", prompt)
         self.assertNotIn("Foreign fixture", prompt)
 
+    def test_reordered_slides_follow_the_presentation_sequence(self):
+        deck = self.root / "reordered.pptx"
+        with zipfile.ZipFile(deck, "w") as archive:
+            archive.writestr("ppt/presentation.xml",
+                             '<presentation xmlns:r="urn:relationships"><sldIdLst>'
+                             '<sldId id="256" r:id="r2"/><sldId id="257" r:id="r1"/>'
+                             '</sldIdLst></presentation>')
+            archive.writestr("ppt/_rels/presentation.xml.rels",
+                             '<Relationships>'
+                             '<Relationship Id="r1" Type="urn:x/slide" Target="slides/slide1.xml"/>'
+                             '<Relationship Id="r2" Type="urn:x/slide" Target="/ppt/slides/slide2.xml"/>'
+                             '</Relationships>')
+            archive.writestr("ppt/slides/slide1.xml", "<slide><t>Quiz answers</t></slide>")
+            archive.writestr("ppt/slides/slide2.xml", "<slide><t>Worked example</t></slide>")
+        self.assertEqual(attachment_extract.extract(deck),
+                         "[Slide 1]\nWorked example\n\n[Slide 2]\nQuiz answers")
+
     def test_empty_labeled_pages_do_not_look_like_readable_text(self):
         self.assertEqual(attachment_extract.labeled_excerpt([("Page 1", "   ")], omitted=True), "")
 
