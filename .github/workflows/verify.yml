@@ -69,6 +69,14 @@ jobs:
       - name: Prepare embedded frontend
         working-directory: desktop
         run: npm ci --ignore-scripts && npm run build
+      - name: Compile and exercise native PDF extraction
+        if: github.ref == 'refs/heads/personal-codex/codex-integration'
+        run: |
+          bash scripts/report_ci_failure.sh "Daily Swift compiler" \
+            xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -O scripts/mac_daily_launcher.swift \
+            -o "$RUNNER_TEMP/personal-codex-pdf-fixture"
+          bash scripts/report_ci_failure.sh "Daily PDF sandbox" \
+            python3 scripts/mac_pdf_acceptance.py "$RUNNER_TEMP/personal-codex-pdf-fixture"
       - name: Build and test Mac automation helper
         run: python3 scripts/build_mac_automation.py --self-test
       - name: Native policy and one-use action tests
@@ -95,10 +103,10 @@ jobs:
       - name: Build and check the double-click local launcher
         if: github.ref == 'refs/heads/personal-codex/codex-integration'
         run: |
-          bash scripts/package_mac_daily.sh \
+          bash scripts/report_ci_failure.sh "Daily app packaging" bash scripts/package_mac_daily.sh \
             "desktop/src-tauri/target/release/bundle/macos/Personal Codex.app" \
             "$RUNNER_TEMP/Personal Codex Daily.app"
-          python3 scripts/mac_pdf_acceptance.py \
+          bash scripts/report_ci_failure.sh "Packaged Daily PDF sandbox" python3 scripts/mac_pdf_acceptance.py \
             "$RUNNER_TEMP/Personal Codex Daily.app/Contents/MacOS/personal-codex-daily"
       - name: Archive the integration candidate
         if: github.ref == 'refs/heads/personal-codex/codex-integration'

@@ -81,7 +81,7 @@ export default function App(){
   const [savedNote,setSavedNote]=useState('');
   const [macActions,setMacActions]=useState(false),[macAutomation,setMacAutomation]=useState(false);
   const [projectPrompt,setProjectPrompt]=useState<string|null>(null),[existingProject,setExistingProject]=useState(false);
-  const [attachmentVersion,setAttachmentVersion]=useState(0);
+  const [attachmentVersion,setAttachmentVersion]=useState(0),[confirmDetach,setConfirmDetach]=useState('');
   const [attachments,setAttachments]=useState<Attachment[]>([]),[dropReady,setDropReady]=useState(false);
   const [agentRun,setAgentRun]=useState<AgentRun|null>(null),[confirmRun,setConfirmRun]=useState(false);
   const [agentChanges,setAgentChanges]=useState<AgentChanges|null>(null),[appliedPath,setAppliedPath]=useState('');
@@ -161,7 +161,7 @@ export default function App(){
     return()=>{void subscription.then(unlisten=>unlisten());};
   },[offlineLaunch]);
   useEffect(()=>{
-    setAttachments([]);
+    setAttachments([]);setConfirmDetach('');
     if(!offline||!connected||(!projectId&&!chatId))return;
     let stale=false;
     const scope=projectId?`projects/${projectId}`:`conversations/${chatId}`;
@@ -416,7 +416,15 @@ export default function App(){
         {offline&&offlineLaunch&&<div className="attachment-tools">
           <button disabled={!!busy||(!projectId&&!chatId&&!providerId)} onClick={()=>attachFile(false)}><Paperclip size={14}/>Attach file</button>
           {dropReady&&<button disabled={!!busy||(!projectId&&!chatId&&!providerId)} onClick={()=>attachFile(true)}>Attach dropped file</button>}
-          {attachments.map(item=><details key={item.id}><summary>{item.name} · {item.mechanism}</summary><pre>{item.excerpt}</pre></details>)}
+          {attachments.map(item=><details key={item.id}><summary>{item.name} · {item.mechanism}</summary><pre>{item.excerpt}</pre>
+            {!projectId&&chatId&&<div className="button-row">
+              {confirmDetach===item.id?<><button disabled={!!busy||!!active.length} onClick={()=>act('Removing attachment',async()=>{
+                await api(`/api/conversations/${chatId}/attachments/${item.id}`,'DELETE');
+                setAttachmentVersion(version=>version+1);
+              })}>Confirm removal</button><button disabled={!!busy} onClick={()=>setConfirmDetach('')}>Keep file</button></>:
+                <button disabled={!!busy||!!active.length} onClick={()=>setConfirmDetach(item.id)}>Remove from chat</button>}
+            </div>}
+          </details>)}
         </div>}
         <div className="context-row"><select aria-label="Conversation project" value={projectId} onChange={e=>setProjectId(e.target.value)}><option value="">Personal workspace</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>{chatId&&<ChatContext key={chatId} conversationId={chatId}/>}{chatId&&projectId&&<button disabled={!!busy} onClick={()=>act('Creating task',async()=>{const task=await api<{id:string}>(`/api/conversations/${chatId}/task`,'POST',{project_id:projectId,prompt:draft.trim()||undefined});setTaskId(task.id);setPane('work');await refresh();})}><GitBranch size={13}/>Create coding task</button>}</div><div className="composer"><textarea aria-label="Message" placeholder={connected?'Ask, plan, or build something…':'Connect your backend to begin…'} value={draft} disabled={!connected} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send();}}}/><div className="composer-toolbar"><div className="model-selector"><span className="model-dot"/><select aria-label="Provider" value={providerId} onChange={e=>selectProvider(e.target.value)}><option value="">Select provider</option>{providers.filter(p=>p.enabled&&!p.cloud_allowed&&p.kind!=='respan-gateway').map(p=><option key={p.id} value={p.id}>{p.kind} · {p.model}</option>)}</select>{models.length>0&&<><ChevronDown size={11}/><select aria-label="Installed model" value={model||provider?.model||''} onChange={e=>{const chosen=e.target.value;const owner=providerForModel(providers,chosen);setModel(chosen);if(owner)setProviderId(owner.id);}}>{models.map(m=><option key={m}>{m}</option>)}</select></>}<span className="local-badge">{offline?'LOCAL OLLAMA':provider?.kind==='mac-worker'?'MAC':'BACKEND'}</span></div>{active.length?<button className="send stop" title="Stop generation" onClick={()=>act('Stopping',async()=>{await api(`/api/conversations/${chatId}/messages/${active[0]}/stop`,'POST');})}><Square size={14} fill="currentColor"/></button>:<button className="send" title="Send message" disabled={!draft.trim()||!connected||!providerId||!!busy} onClick={send}><ArrowUp size={18}/></button>}</div></div><p className="composer-note">{busy||savedNote||(offline?'Offline chats stay on this Mac.':'')}<span>↵ Send · ⇧ ↵ New line</span></p></div>
       </>:<div className="workspace">

@@ -1,6 +1,7 @@
 """Search only explicit project excerpts; verify attribution, rollback and removal."""
 from http.client import HTTPConnection
 import json
+import os
 import sqlite3
 import tempfile
 import threading
@@ -8,7 +9,7 @@ from pathlib import Path
 import unittest
 import zipfile
 from unittest.mock import patch
-from app import attachment_extract, attachments, documents, native_projects, security, server
+from app import attachment_extract, attachments, conversations, documents, native_projects, security, server
 
 
 class DocumentTests(unittest.TestCase):
@@ -171,6 +172,46 @@ class DocumentApiTests(unittest.TestCase):
     setUp=DocumentTests.setUp
     restore=DocumentTests.restore
     attachment=DocumentTests.attachment
+    def test_personal_attachment_requires_native_selection_and_stays_in_its_chat(self):
+        study = conversations.create_conversation(self.store)["id"]
+        other = conversations.create_conversation(self.store)["id"]
+        http = server.runtime.ControlServer(("127.0.0.1", 0), server.App)
+        thread = threading.Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+
+        def request(method, path, body=None, native=False):
+            headers = {"Content-Type": "application/json", "Authorization": "Bearer synthetic-documents-owner-00000000000"}
+            if native:
+                headers["X-Personal-Codex-Native"] = "synthetic-native-selection"
+            client = HTTPConnection("127.0.0.1", http.server_port, timeout=5)
+            try:
+                client.request(method, path, json.dumps(body) if body else None, headers)
+                response = client.getresponse()
+                return response.status, json.load(response)
+            finally:
+                client.close()
+
+        own_scope = f"/api/conversations/{study}/attachments"
+        other_scope = f"/api/conversations/{other}/attachments"
+        payload = {"conversation_id": study, "path": "/selected/networks.pdf", "device": 1, "inode": 2}
+        try:
+            with patch.dict(os.environ, {"PERSONAL_CODEX_INFERENCE_POLICY": "offline",
+                                         "PERSONAL_CODEX_NATIVE_GRANT": "synthetic-native-selection"}), \
+                 patch.object(attachments, "import_selected", return_value=("networks.pdf", "local text extraction",
+                                                                             "[Page 1]\nPropagation delay")):
+                self.assertEqual(request("POST", "/api/native/attachments", payload)[0], 403)
+                status, item = request("POST", "/api/native/attachments", payload, native=True)
+                self.assertEqual(status, 201)
+                self.assertEqual(request("GET", own_scope), (200, [item]))
+                self.assertEqual(request("GET", other_scope), (200, []))
+                self.assertEqual(request("DELETE", f"{other_scope}/{item['id']}")[0], 404)
+                self.assertEqual(request("DELETE", f"{own_scope}/{item['id']}")[0], 200)
+                self.assertEqual(request("GET", own_scope), (200, []))
+        finally:
+            http.shutdown()
+            http.server_close()
+            thread.join(timeout=3)
+
     def test_owner_confirmation_and_foreign_reference_controls(self):
         http=server.runtime.ControlServer(('127.0.0.1',0),server.App);thread=threading.Thread(target=http.serve_forever,daemon=True);thread.start()
         def request(path,body=None,token='synthetic-documents-owner-00000000000'):

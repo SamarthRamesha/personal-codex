@@ -2439,6 +2439,14 @@ class App(SimpleHTTPRequestHandler):
             AUTH.logout(self.headers)
             self.send_response(200); self.send_header("Set-Cookie",f"{security.COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
             self.security_headers(api=True); self.end_headers(); self.wfile.write(b'{"authenticated":false}'); return
+        attachment = re.fullmatch(r"/api/conversations/([a-f0-9-]{36})/attachments/([a-f0-9-]{36})", route)
+        if attachment and network_policy.offline_only() and AUTH.enabled:
+            with STORE.lock, STORE.conn:
+                removed = STORE.conn.execute(
+                    "DELETE FROM conversation_attachments WHERE conversation_id=? AND id=? "
+                    "AND EXISTS (SELECT 1 FROM conversations WHERE id=? AND deleted_at IS NULL)",
+                    (attachment[1], attachment[2], attachment[1])).rowcount
+            return self.json({"removed": True}) if removed else self.json({"error": "Attachment unavailable"}, 404)
         if route.startswith("/api/conversations/") and len(route.split("/"))==4:
             result=conversations.delete_conversation(STORE,route.split("/")[3])
             return self.json(result) if result else self.json({"error":"conversation not found"},404)
