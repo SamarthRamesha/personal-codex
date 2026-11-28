@@ -48,8 +48,8 @@ export async function chooseProjectFolder(name: string, existing = false) {
 export async function createSelectedProject(destination: string) {
   return unpack<Project>(await invoke<Reply>('create_selected_project', {destination}));
 }
-export async function attachProjectFile(projectId: string, fromDrop: boolean) {
-  const reply = await invoke<Reply | null>('attach_project_file', {projectId, fromDrop});
+export async function attachProjectFile(projectId: string | null, fromDrop: boolean, conversationId: string | null) {
+  const reply = await invoke<Reply | null>('attach_project_file', {projectId, fromDrop, conversationId});
   return reply ? unpack<Attachment>(reply) : null;
 }
 type ConnectionReport = {authenticated:boolean;server_name:string;inference_policy?:string;execution_mode?:string;capabilities?:{repository_execution:boolean;mac_worker:boolean}};

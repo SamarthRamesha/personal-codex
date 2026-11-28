@@ -6,8 +6,9 @@ import tempfile
 import threading
 from pathlib import Path
 import unittest
+import zipfile
 from unittest.mock import patch
-from app import documents, security, server
+from app import attachment_extract, attachments, documents, native_projects, security, server
 
 
 class DocumentTests(unittest.TestCase):
@@ -27,6 +28,33 @@ class DocumentTests(unittest.TestCase):
 
     def attachment(self,text='Amber deployment rule: keep the demo service private.',project=None,name='architecture.txt'):
         identifier=server.uid();self.store.write('INSERT INTO project_attachments VALUES (?,?,?,?,?,?)',(identifier,project or self.project,name,'local text extraction',text,1));return identifier
+
+    def test_slide_question_retrieves_later_material_with_attribution(self):
+        deck = self.root / "networks.pptx"
+        with zipfile.ZipFile(deck, "w") as archive:
+            for number in range(1, 16):
+                content = "Propagation delay equals distance divided by speed." if number == 15 else "Course introduction."
+                archive.writestr(f"ppt/slides/slide{number}.xml", f"<slide><t>{content}</t></slide>")
+        excerpt = attachment_extract.extract(deck)
+        self.attachment(excerpt, name=deck.name)
+        self.attachment("[Slide 15]\nForeign fixture.", project=self.other)
+        prompt = attachments.prompt_block(self.store, self.project, "Explain the formula on slide 15", budget=180)
+        self.assertIn("[networks.pptx | local text extraction | Slide 15]", prompt)
+        self.assertIn("distance divided by speed", prompt)
+        self.assertNotIn("Foreign fixture", prompt)
+
+    def test_empty_labeled_pages_do_not_look_like_readable_text(self):
+        self.assertEqual(attachment_extract.labeled_excerpt([("Page 1", "   ")], omitted=True), "")
+
+    def test_native_create_refuses_descendant_of_git_worktree(self):
+        parent = self.root / "repo" / "nested"
+        parent.mkdir(parents=True)
+        (parent.parent / ".git").write_text("gitdir: synthetic")
+        info = parent.stat()
+        with self.assertRaisesRegex(ValueError, "inside a Git repository"):
+            native_projects.create(dict(parent=str(parent), name="Calculator", device=info.st_dev, inode=info.st_ino),
+                                   data=server.DATA, source=self.root / "source")
+        self.assertFalse((parent / "Calculator").exists())
 
     def test_no_automatic_indexing_or_file_access(self):
         identifier=self.attachment()

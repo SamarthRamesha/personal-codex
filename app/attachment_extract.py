@@ -18,6 +18,14 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 SUFFIXES = {".pdf", ".docx", ".pptx", ".xlsx", ".csv", *TEXT_SUFFIXES, *IMAGE_SUFFIXES}
 
 
+
+class MissingPDFExtractor(ValueError):
+    pass
+
+
+class NoPDFText(ValueError):
+    pass
+
 def local_name(tag):
     return tag.rsplit("}", 1)[-1]
 
@@ -41,17 +49,18 @@ def office(path):
         names = archive.namelist()
         if len(names) > 2000 or len(names) != len(set(names)):
             raise ValueError("Office archive has too many or duplicate entries")
-        if path.suffix == ".docx":
+        if path.suffix.lower() == ".docx":
             doc = xml(archive, "word/document.xml")
             paragraphs = ("".join(str(t.text or "") for t in nodes(p, "t")) for p in nodes(doc, "p"))
             return "\n".join(line for line in paragraphs if line)[:MAX_TEXT]
-        if path.suffix == ".pptx":
+        if path.suffix.lower() == ".pptx":
             slides = sorted((name for name in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", name)),
                             key=lambda name: int(re.search(r"\d+", name).group()))
-            return "\n\n".join(
-                f"[{name}]\n" + "\n".join(node.text or "" for node in nodes(xml(archive, name), "t"))
-                for name in slides[:12]
-            )[:MAX_TEXT]
+            return labeled_excerpt(
+                ((f"Slide {number}", "\n".join(node.text or "" for node in nodes(xml(archive, name), "t")))
+                 for number, name in enumerate(slides[:48], 1)),
+                omitted=len(slides) > 48,
+            )
         shared = []
         if "xl/sharedStrings.xml" in names:
             shared = ["".join(t.text or "" for t in nodes(si, "t")) for si in nodes(xml(archive, "xl/sharedStrings.xml"), "si")]
@@ -74,15 +83,44 @@ def office(path):
         return "\n".join(rows)[:MAX_TEXT]
 
 
+def labeled_excerpt(sections, *, omitted):
+    notice = "[Extraction limit reached. Later material may be unavailable.]"
+    parts = []
+    remaining = MAX_TEXT - len(notice) - 2
+    for label, body in sections:
+        if remaining <= len(label) + 3:
+            omitted = True
+            break
+        body = body.strip()
+        if not body:
+            continue
+        section = f"[{label}]\n{body}"
+        parts.append(section[:remaining])
+        remaining -= len(section) + 2
+        if remaining <= 0:
+            omitted = True
+            break
+    if parts and omitted:
+        parts.append(notice)
+    return "\n\n".join(parts)
+
+
 def extract(path):
     suffix = path.suffix.lower()
     if suffix == ".pdf":
-        import pymupdf
+        try:
+            import pymupdf
+        except ImportError:
+            raise MissingPDFExtractor from None
         with pymupdf.open(str(path)) as pdf:
             if pdf.needs_pass:
                 raise ValueError("Password-protected PDF requires an unlocked local copy")
-            return "\n\n".join(f"[Page {index + 1}]\n{pdf[index].get_text(sort=True)[:MAX_TEXT]}"
-                               for index in range(min(len(pdf), 12)))[:MAX_TEXT]
+            pages = ((f"Page {index + 1}", pdf[index].get_text(sort=True))
+                     for index in range(min(len(pdf), 48)))
+            result = labeled_excerpt(pages, omitted=len(pdf) > 48)
+            if not result:
+                raise NoPDFText
+            return result
     if suffix in IMAGE_SUFFIXES:
         from PIL import Image
         with Image.open(path) as image:
@@ -106,5 +144,9 @@ def extract(path):
 if __name__ == "__main__":
     try:
         print(extract(Path(sys.argv[1])))
+    except MissingPDFExtractor:
+        sys.exit(3)
+    except NoPDFText:
+        sys.exit(4)
     except (OSError, ValueError, RuntimeError, ET.ParseError, zipfile.BadZipFile, KeyError, subprocess.SubprocessError):
         sys.exit("Local extraction failed. Check the file format, readability and available extractors.")

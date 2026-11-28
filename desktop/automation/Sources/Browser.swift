@@ -28,19 +28,30 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     guard AXIsProcessTrusted(), CGPreflightPostEventAccess() else { throw AutomationError.permissionRequired }
     guard browserIdentifiers.contains(bundle), permittedBrowserURL(destination), let url = URL(string: destination) else { throw AutomationError.unsafeTarget }
     let app: NSRunningApplication
-    if let running = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bundle && !$0.isTerminated }) { app = running }
+    let running = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bundle && !$0.isTerminated })
+    if let running { app = running }
     else {
         guard let location = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { throw AutomationError.unsupported }
         let options = NSWorkspace.OpenConfiguration(); options.activates = false
         app = try await NSWorkspace.shared.openApplication(at: location, configuration: options)
     }
     let application = AXUIElementCreateApplication(app.processIdentifier); AXUIElementSetMessagingTimeout(application, 0.35)
-    let before = axElements(application, kAXWindowsAttribute, max: 20)
     guard app.activate(options: []) else { throw AutomationError.targetChanged }
     let focusDeadline = ProcessInfo.processInfo.systemUptime + 1
     while NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier && ProcessInfo.processInfo.systemUptime < focusDeadline {
         try await Task.sleep(nanoseconds: 20_000_000)
     }
+    // A cold browser can publish a startup window after activation. Include it in the
+    // baseline so only the window created by the reviewed action can receive navigation.
+    if running == nil {
+        let startupDeadline = ProcessInfo.processInfo.systemUptime + 2
+        while ProcessInfo.processInfo.systemUptime < startupDeadline {
+            if app.isFinishedLaunching && axValue(application, kAXFocusedWindowAttribute) != nil { break }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+    }
+    let before = axElements(application, kAXWindowsAttribute, max: 21)
+    guard before.count <= 19 else { throw AutomationError.unsafeTarget }
     try browserKey(app.processIdentifier, code: 45, command: true)
     let windowDeadline = ProcessInfo.processInfo.systemUptime + 2
     var created: (Int, AXUIElement)?
@@ -58,9 +69,11 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     let driver = try NativeDriver(pid: app.processIdentifier, windowIndex: index,
                                   expectedTitle: observedTitle.isEmpty ? nil : observedTitle,
                                   expectedNumber: axInt(window, "AXWindowNumber"))
+    guard CFEqual(driver.window, window), focusedWindow(application, equals: window) else { throw AutomationError.targetChanged }
     try browserKey(app.processIdentifier, code: 37, command: true)
     try await Task.sleep(nanoseconds: 80_000_000)
-    guard focusedWindow(application, equals: window), let focus = axValue(application, kAXFocusedUIElementAttribute),
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+          focusedWindow(application, equals: window), let focus = axValue(application, kAXFocusedUIElementAttribute),
           CFGetTypeID(focus) == AXUIElementGetTypeID() else { throw AutomationError.targetChanged }
     let field = unsafeBitCast(focus, to: AXUIElement.self)
     guard ["AXTextField", "AXComboBox"].contains(axString(field, kAXRoleAttribute)),
@@ -71,7 +84,8 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     let navigationDeadline = ProcessInfo.processInfo.systemUptime + 4
     while ProcessInfo.processInfo.systemUptime < navigationDeadline {
         driver.scopedOrigin = nil
-        if let snapshot = try? driver.observe(scope: "browser-start"), snapshot.origin == AutomationPolicy.origin(url.absoluteString) {
+        if focusedWindow(application, equals: window), let origin = AutomationPolicy.origin(url.absoluteString),
+           let snapshot = try? driver.observe(scope: "browser-start"), snapshot.origin == origin {
             driver.scopedOrigin = snapshot.origin; return driver
         }
         try await Task.sleep(nanoseconds: 50_000_000)

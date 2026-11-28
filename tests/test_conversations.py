@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -436,6 +437,36 @@ class ConversationContextReportTests(unittest.TestCase):
 
     def conversation(self, **extra):
         return conversations.create_conversation(self.store, project_id=self.project["id"], provider_id=self.provider_id, **extra)
+
+    def test_personal_study_excerpt_stays_in_its_chat_after_reopen(self):
+        study = conversations.create_conversation(self.store, provider_id=self.provider_id)
+        other = conversations.create_conversation(self.store, provider_id=self.provider_id)
+        self.store.write("INSERT INTO conversation_attachments VALUES (?,?,?,?,?,?)",
+                         ("study", study["id"], "networks.pptx", "local text extraction",
+                          "[Slide 15]\nPropagation delay equals distance divided by speed.", server.now()))
+        seen = []
+
+        def transport(request):
+            seen.append(request["prompt"])
+            return streaming_transport(("Distance divided by speed. [networks.pptx, Slide 15]",))(request)
+
+        conversations.TRANSPORT = transport
+        with patch.dict(os.environ, {"PERSONAL_CODEX_INFERENCE_POLICY": "offline",
+                                     "PERSONAL_CODEX_OFFLINE_MODEL": "fixture:1b",
+                                     "PERSONAL_CODEX_OFFLINE_MODELS": "fixture:1b"}):
+            for chat in (study, other):
+                answer = conversations.start_turn(self.store, chat, "Explain the formula on slide 15")
+                self.assertEqual(conversations.wait_for_message(self.store, answer["assistant_message_id"], 5)["status"],
+                                 "complete")
+        self.assertIn("[networks.pptx | local text extraction | Slide 15]", seen[0])
+        self.assertNotIn("networks.pptx", seen[1])
+        reopened = server.Store()
+        try:
+            self.assertIn("Slide 15", conversations.conversation_detail(reopened, study["id"])["messages"][-1]["content"])
+            self.assertEqual(reopened.one("SELECT name FROM conversation_attachments WHERE conversation_id=?",
+                                          (study["id"],))["name"], "networks.pptx")
+        finally:
+            reopened.close()
 
     def test_the_report_counts_the_prompt_bound_and_the_project_sources(self):
         row = self.conversation()

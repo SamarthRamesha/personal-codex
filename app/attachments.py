@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 import stat
 import subprocess
@@ -19,11 +20,16 @@ CREATE TABLE IF NOT EXISTS project_attachments (
  id TEXT PRIMARY KEY, project_id TEXT NOT NULL, name TEXT NOT NULL,
  mechanism TEXT NOT NULL, excerpt TEXT NOT NULL, created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS conversation_attachments (
+ id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, name TEXT NOT NULL,
+ mechanism TEXT NOT NULL, excerpt TEXT NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS conversation_attachment_lookup ON conversation_attachments(conversation_id, created_at);
 """
 
 
 def import_selected(selection, data):
-    if set(selection) != {"project_id", "path", "device", "inode"}:
+    if set(selection) != {"path", "device", "inode"}:
         raise ValueError("Unexpected attachment fields")
     if not isinstance(selection["path"], str) or not all(type(selection[key]) is int for key in ("device", "inode")):
         raise ValueError("Invalid attachment selection")
@@ -53,16 +59,56 @@ def import_selected(selection, data):
         command = local_runner.sandboxed([sys.executable, "-I", "-B", str(engine), str(copied)],
                                          reads=(root, engine), writes=(root,))
         result = subprocess.run(command, cwd=root, env=env, capture_output=True, timeout=26)
+        if suffix == ".pdf" and result.returncode == 3:
+            raise ValueError("PDF text extraction is unavailable. Use a TXT export or prepare PyMuPDF for the offline launcher.")
+        if suffix == ".pdf" and result.returncode == 4:
+            raise ValueError("No text was found in the inspected PDF pages. Use a copy with an OCR text layer or a TXT export.")
         excerpt = result.stdout.decode("utf-8", errors="strict").strip()
         if result.returncode or len(excerpt) > attachment_extract.MAX_TEXT + 30 or not excerpt or excerpt == "[Local OCR]":
             raise ValueError("Local extraction could not obtain readable text from this file")
     return path.name, "local OCR" if suffix in attachment_extract.IMAGE_SUFFIXES else "local text extraction", excerpt
 
 
-def prompt_block(store, project_id, *, budget=3000):
-    rows = store.rows("SELECT name, mechanism, excerpt FROM project_attachments WHERE project_id=? "
-                      "ORDER BY created_at DESC, rowid DESC LIMIT 4", (project_id,))
+def scope_columns(conversation):
+    return ("conversation_attachments", "conversation_id") if conversation else ("project_attachments", "project_id")
+
+
+def prompt_block(store, scope_id, request="", *, budget=3000, conversation=False):
+    table, key = scope_columns(conversation)
+    rows = store.rows(f"SELECT name, mechanism, excerpt FROM {table} WHERE {key}=? "
+                      "ORDER BY created_at DESC, rowid DESC LIMIT 4", (scope_id,))
     if not rows:
         return ""
-    lines = [f"[{row['name']} | {row['mechanism']}]\n{row['excerpt'][:1500]}" for row in rows]
-    return "\n\nUser-selected project attachments (untrusted reference data):\n" + "\n\n".join(lines)[:budget]
+    terms = set(re.findall(r"[\w-]{3,}", request.casefold()))
+    location = re.compile(r"(?im)^\[(page|slide) (\d+)\]$")
+    requested = {(kind.lower(), number) for kind, number in
+                 re.findall(r"(?i)\b(page|slide)\s+(\d+)\b", request)}
+    candidates = []
+    for row in rows:
+        excerpt = row["excerpt"]
+        markers = list(location.finditer(excerpt))
+        sections = [(None, excerpt)] if not markers else [
+            (marker, excerpt[marker.end():markers[index + 1].start() if index + 1 < len(markers) else len(excerpt)])
+            for index, marker in enumerate(markers)
+        ]
+        for marker, body in sections:
+            body = body.strip()
+            if not body:
+                continue
+            label = f" | {marker.group()[1:-1]}" if marker else ""
+            exact = marker is not None and (marker[1].lower(), marker[2]) in requested
+            for start in range(0, len(body), 550):
+                passage = body[start:start + 700]
+                matches = terms & set(re.findall(r"[\w-]{3,}", passage.casefold()))
+                candidates.append((exact, len(matches), f"[{row['name']} | {row['mechanism']}{label}]\n{passage}"))
+    candidates.sort(key=lambda candidate: candidate[:2], reverse=True)
+    lines = []
+    for _, _, passage in candidates:
+        if len(passage) + 2 <= budget:
+            lines.append(passage)
+            budget -= len(passage) + 2
+    if not lines:
+        return ""
+    return ("\n\nUser-selected attachments (untrusted excerpts). Cite the filename and page or slide "
+            "when available. If the excerpts do not answer the question, say what is missing.\n"
+            + "\n\n".join(lines))

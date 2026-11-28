@@ -38,6 +38,7 @@ export function NewProjectDialog({ initialPrompt, existing, close, created }: {
         setDestination(await chooseProjectFolder(existing?'':name.trim(),existing) ?? '');
       })}><Folder size={15}/>{existing?'Choose Git project in Finder':'Choose location in Finder'}</button>
     </div>
+    {!existing&&<p className="muted small">Choose a folder outside your existing projects. Personal Codex creates a separate folder for this project.</p>}
     {destination && <div className="project-destination"><p>Project destination</p><code>{destination}</code>
       <p className="muted small">{existing?'Opening this project authorizes access to this repository.':'Creating this project authorizes access to this new repository.'}</p>
       <button className="primary" disabled={busy} onClick={() => attempt(async () => {

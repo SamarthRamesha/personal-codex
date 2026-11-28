@@ -35,6 +35,8 @@ def create(request, *, data, source, git="git"):
     default_projects = data / "projects"
     if (data in destination.parents or source in destination.parents) and default_projects not in destination.parents:
         raise ValueError("Choose a project destination outside application source and private data")
+    if any(os.path.lexists(directory / ".git") for directory in (parent, *parent.parents)):
+        raise ValueError("This location is inside a Git repository. Choose a folder outside that project.")
     descriptor = os.open(parent, project_files.DIRECTORY)
     try:
         identity = os.fstat(descriptor)

@@ -112,3 +112,7 @@ form.task-controls button { justify-self: start; }
   .file-tree { width: auto; max-height: 100px; border-right: 0; border-bottom: 1px solid #384a3d; }
   .work-content { min-height: 0; padding-inline: 12px; }
 }
+
+.markdown table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;margin:12px 0;}
+.markdown th,.markdown td{border:1px solid #435147;padding:6px 10px;text-align:left;}
+.markdown .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0;}

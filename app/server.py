@@ -329,10 +329,15 @@ def conversation_context_report(conversation_id: str):
                                      "chars": conversations.MAX_PROMPT_CHARS}},
               "project": None, "memory": None, "attachments": None, "documents": None,
               "notes": []}
+    personal = STORE.rows("SELECT name FROM conversation_attachments WHERE conversation_id=? "
+                          "ORDER BY created_at DESC, rowid DESC LIMIT 4", (conversation_id,))
+    personal_note = ("Offline chat can select excerpts from: " + ", ".join(row["name"] for row in personal)) if personal else None
     project_id = conversation.get("project_id")
     if not project_id:
         report["notes"] = ["This conversation has no project: no project memory, documents or "
                            "attachments are used."]
+        if personal_note:
+            report["notes"].append(personal_note)
         return report
     project = STORE.one("SELECT id,name FROM projects WHERE id=?", (project_id,))
     report["project"] = {"id": project_id, "name": project["name"] if project else None}
@@ -362,6 +367,8 @@ def conversation_context_report(conversation_id: str):
                        "display-only.",
                        "Counts describe stored and selected sources, not what a given model used.",
                        "No project file context is read for this report."]
+    if personal_note:
+        report["notes"].append(personal_note)
     return report
 
 conversations.PROJECT_CONTEXT = conversation_project_context
@@ -1360,6 +1367,12 @@ class App(SimpleHTTPRequestHandler):
             safe_project_path(project["path"])
             return self.json(STORE.rows("SELECT id, name, mechanism, excerpt FROM project_attachments "
                                         "WHERE project_id=? ORDER BY created_at DESC, rowid DESC LIMIT 12", (attachment_route[1],)))
+        chat_attachments = re.fullmatch(r"/api/conversations/([a-f0-9-]{36})/attachments", route)
+        if chat_attachments and network_policy.offline_only() and AUTH.enabled:
+            return self.json(STORE.rows(
+                "SELECT a.id, a.name, a.mechanism, a.excerpt FROM conversation_attachments a "
+                "JOIN conversations c ON c.id=a.conversation_id WHERE c.id=? AND c.deleted_at IS NULL "
+                "ORDER BY a.created_at DESC, a.rowid DESC LIMIT 24", (chat_attachments[1],)))
         if route == "/api/projects": return self.json(STORE.rows("SELECT * FROM projects ORDER BY created_at DESC"))
         review_route = re.fullmatch(r"/api/tasks/([a-f0-9-]{36})/autonomous/changes", route)
         if review_route and network_policy.offline_only() and AUTH.enabled:
@@ -1920,16 +1933,31 @@ class App(SimpleHTTPRequestHandler):
                         and len(self.headers.get_all("X-Personal-Codex-Native", [])) == 1
                         and native_projects.allowed(self.headers.get("X-Personal-Codex-Native"))):
                     return self.json({"error": "An authenticated native file selection is required"}, 403)
-                project = STORE.one("SELECT path FROM projects WHERE id=?", (data.get("project_id"),))
-                if not project:
-                    return self.json({"error": "Select a project before attaching files"}, 404)
-                safe_project_path(project["path"])
-                if STORE.one("SELECT COUNT(*) AS count FROM project_attachments WHERE project_id=?", (data["project_id"],))["count"] >= 24:
-                    raise ValueError("This project has reached its attachment limit")
+                conversation = "conversation_id" in data
+                table, key = attachments.scope_columns(conversation)
+                scope_id = data.pop(key, None)
+
+                def check_attachment_scope():
+                    if not isinstance(scope_id, str):
+                        raise ValueError("Select a conversation or project before attaching files")
+                    if conversation:
+                        if not STORE.one("SELECT id FROM conversations WHERE id=? AND deleted_at IS NULL", (scope_id,)):
+                            raise ValueError("Conversation is unavailable")
+                    else:
+                        project = STORE.one("SELECT path FROM projects WHERE id=?", (scope_id,))
+                        if not project:
+                            raise ValueError("Project is unavailable")
+                        safe_project_path(project["path"])
+                    if STORE.one(f"SELECT COUNT(*) AS count FROM {table} WHERE {key}=?", (scope_id,))["count"] >= 24:
+                        raise ValueError("This conversation or project has reached its attachment limit")
+
+                check_attachment_scope()
                 name, mechanism, excerpt = attachments.import_selected(data, DATA)
                 item = {"id": uid(), "name": name, "mechanism": mechanism, "excerpt": excerpt}
-                STORE.write("INSERT INTO project_attachments VALUES (?,?,?,?,?,?)",
-                            (item["id"], data["project_id"], name, mechanism, excerpt, now()))
+                with STORE.lock:
+                    check_attachment_scope()
+                    STORE.write(f"INSERT INTO {table} VALUES (?,?,?,?,?,?)",
+                                (item["id"], scope_id, name, mechanism, excerpt, now()))
                 return self.json(item, 201)
             if route == "/api/native/projects":
                 if not (network_policy.offline_only() and AUTH.enabled and

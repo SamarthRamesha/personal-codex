@@ -153,7 +153,7 @@ pub(super) async fn create_selected_project(destination: String, state: State<'_
 }
 
 #[tauri::command]
-pub(super) async fn attach_project_file(app: AppHandle, project_id: String, from_drop: bool,
+pub(super) async fn attach_project_file(app: AppHandle, project_id: Option<String>, conversation_id: Option<String>, from_drop: bool,
                                        state: State<'_, Arc<Bridge>>) -> Result<Option<Reply>, String> {
     let connection = snapshot(&state)?;
     let key = state.native_grant.as_ref().ok_or("Native attachment import is unavailable")?;
@@ -167,12 +167,16 @@ pub(super) async fn attach_project_file(app: AppHandle, project_id: String, from
         Some(file)
     } else {
         // Keep Tauri's main event loop responsive while the owner chooses or cancels.
-        pick_paths(&app, "Choose one project attachment", false, 1).await?.pop()
+        pick_paths(&app, "Choose one attachment", false, 1).await?.pop()
     };
     let Some(path) = selected else { return Ok(None); };
     let (path, device, inode) = file_identity(path)?;
     if snapshot(&state)?.generation != connection.generation { return Err("Connection changed".into()); }
-    let payload = serde_json::json!({"project_id": project_id, "path": path, "device": device, "inode": inode});
+    let payload = match (project_id, conversation_id) {
+        (Some(project_id), None) => serde_json::json!({"project_id": project_id, "path": path, "device": device, "inode": inode}),
+        (None, Some(conversation_id)) => serde_json::json!({"conversation_id": conversation_id, "path": path, "device": device, "inode": inode}),
+        _ => return Err("Choose one attachment destination".into()),
+    };
     let response = connection.client.post(api_url(&connection, "/api/native/attachments")?)
         .bearer_auth(&connection.token).header("X-Personal-Codex-Native", key).json(&payload)
         .timeout(Duration::from_secs(38)).send().await.map_err(|_| "Local attachment import interrupted")?;

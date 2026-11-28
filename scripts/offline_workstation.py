@@ -55,6 +55,23 @@ def get_json(port, path):
         connection.close()
 
 
+def installed_models():
+    allowed = []
+    for row in get_json(OLLAMA_PORT, "/api/tags")["models"]:
+        if not isinstance(row, dict) or row.get("remote_model") or row.get("remote_host"):
+            continue
+        try:
+            name = network_policy.model_tag(row.get("name"))
+        except ValueError:
+            continue
+        suffix = name.rsplit(":", 1)[-1].casefold()
+        if suffix == "cloud" or suffix.endswith("-cloud") or name.casefold().endswith("-cloud"):
+            continue
+        allowed.append(name)
+    preference = (*network_policy.OFFLINE_MODELS, "llama3.2:3b", "gemma3:1b")
+    return sorted(set(allowed), key=lambda name: (preference.index(name) if name in preference else len(preference), name))
+
+
 def wait_ready(process, port, route, timeout=15):
     deadline = time.monotonic() + timeout
     last_error = None
@@ -162,7 +179,7 @@ def doctor(data, app, model=None, *, backend_only=False, reuse_ollama=False):
     read_error = None
     if ollama_busy:
         try:
-            installed = [row["name"] for row in get_json(OLLAMA_PORT, "/api/tags")["models"]]
+            installed = installed_models()
         except (OSError, ValueError, KeyError) as error:
             read_error = error
     if read_error is not None:
@@ -170,14 +187,10 @@ def doctor(data, app, model=None, *, backend_only=False, reuse_ollama=False):
     elif installed is None:
         add("installed-models", "warn", "not checked; the launcher verifies the cache after starting Ollama", "")
     else:
-        vetted = [name for name in network_policy.OFFLINE_MODELS if name in installed]
-        chosen = model or (vetted[0] if vetted else None)
+        chosen = model or (installed[0] if installed else None)
         if not installed:
             add("installed-models", "fail", "no models are installed in the local Ollama cache",
                 "Run ollama pull qwen3.5:9b (or another model) first.")
-        elif chosen is None:
-            add("installed-models", "warn", f"no vetted model installed; installed: {', '.join(sorted(installed))}",
-                "Pass --model with one of the installed tags.")
         elif chosen not in installed:
             add("installed-models", "fail", f"{chosen} is not installed; installed: {', '.join(sorted(installed))}",
                 "Pass --model with an installed tag, or pull the model first.")
@@ -222,7 +235,7 @@ def print_doctor(report, *, as_json=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reuse-ollama", action="store_true", help="use the existing loopback Ollama without starting, stopping or reconfiguring it")
-    parser.add_argument("--model", help="installed Ollama tag to use (defaults to the first vetted installed model)")
+    parser.add_argument("--model", help="installed Ollama tag to use (prefers a vetted installed model)")
     parser.add_argument("--project-root", type=Path, help="existing directory dedicated to the hackathon repositories")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data/offline")
     parser.add_argument("--app", type=Path, default=DEFAULT_APP)
@@ -293,20 +306,16 @@ def main():
                 )
             processes.append(daemon)
             wait_ready(daemon, OLLAMA_PORT, "/api/version")
-        names = {row["name"] for row in get_json(OLLAMA_PORT, "/api/tags")["models"]}
+        names = installed_models()
         if args.model and args.model not in names:
             installed = ", ".join(sorted(names)) or "none"
             raise ValueError(f"{args.model} is not installed in the local Ollama cache. Installed models: {installed}")
-        vetted_installed = [name for name in network_policy.OFFLINE_MODELS if name in names]
-        model = args.model or (vetted_installed[0] if vetted_installed else None)
+        model = args.model or (names[0] if names else None)
         if not model:
-            installed = ", ".join(sorted(names)) or "none"
-            supported = ", ".join(network_policy.OFFLINE_MODELS)
-            raise ValueError(f"No vetted model is installed. Installed models: {installed}. Vetted models: {supported}. "
-                             "Pass --model with an installed tag to use another model.")
+            raise ValueError("No eligible local model is installed in Ollama. Open Ollama and check your installed models.")
         if model not in network_policy.OFFLINE_MODELS:
             print(f"Using {model}, which is not on the vetted coding list; structured proposals may be less reliable.", flush=True)
-        inventory = [name for name in dict.fromkeys((model, *network_policy.OFFLINE_MODELS)) if name in names]
+        inventory = [name for name in dict.fromkeys((model, *names))]
         with (session / "backend.log").open("xb") as log:
             backend = subprocess.Popen(
                 [sys.executable, "-u", str(ROOT / "app/server.py")], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,

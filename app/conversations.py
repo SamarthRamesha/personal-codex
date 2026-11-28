@@ -372,7 +372,11 @@ def _start_turn(store, conversation: dict, content: str, *, provider: dict | Non
         project_id = conversation["project_id"]
         if PROJECT_CONTEXT is not None:
             prompt = PROJECT_CONTEXT(project_id, text) + "\n" + prompt
-        prompt = attachments.prompt_block(store, project_id, budget=2200) + "\n" + prompt
+        prompt = attachments.prompt_block(store, project_id, text, budget=2200) + "\n" + prompt
+    if network_policy.offline_only():
+        study = attachments.prompt_block(store, conversation["id"], text, budget=2200, conversation=True)
+        if study:
+            prompt = study + "\n" + prompt
     assistant = new_message(store, conversation["id"], "assistant", "", status="queued",
                             provider_id=provider["id"], model=provider["model"])
     event = threading.Event()

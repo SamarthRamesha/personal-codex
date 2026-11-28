@@ -53,7 +53,7 @@ def main():
 
     def selection(path):
         info = path.stat()
-        return {"project_id": "disposable", "path": str(path), "device": info.st_dev, "inode": info.st_ino}
+        return {"path": str(path), "device": info.st_dev, "inode": info.st_ino}
 
     checks = []
     for file, marker in expected.items():

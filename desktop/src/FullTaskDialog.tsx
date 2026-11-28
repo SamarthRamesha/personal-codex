@@ -58,6 +58,7 @@ export function FullTaskDialog({initialPrompt,project,initialMode,provider,close
         setDestination(await chooseProjectFolder(mode==='new'?name.trim():'',mode==='existing')??'');
       })}><Folder size={15}/>{mode==='new'?'Choose destination in Finder':'Choose Git project in Finder'}</button>
     </>}
+    {mode==='new'&&<p className="muted small">Choose a folder outside your existing projects. Personal Codex creates a separate folder for this project.</p>}
     {path&&<div className="project-destination"><small>Destination</small><p><code>{path}</code></p></div>}
     <div className="full-attachments">
       <button disabled={!!busy} onClick={()=>action('Choosing attachments…',async()=>{

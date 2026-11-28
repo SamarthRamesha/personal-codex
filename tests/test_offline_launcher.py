@@ -8,6 +8,14 @@ spec=importlib.util.spec_from_file_location('offline_launcher',Path(__file__).re
 launcher=importlib.util.module_from_spec(spec);spec.loader.exec_module(launcher)
 
 class LauncherOwnershipTests(unittest.TestCase):
+    def test_inventory_prefers_vetted_models_and_excludes_cloud_entries(self):
+        with patch.object(launcher, 'get_json', return_value={'models': [
+            {'name': 'llama3.2:3b'}, {'name': 'qwen3.5:9b'}, {'name': 'gemma3:1b'},
+            {'name': 'model:cloud'}, {'name': 'remote:latest', 'remote_host': 'fixture'},
+            {'name': 'bad tag'},
+        ]}):
+            self.assertEqual(launcher.installed_models(), ['qwen3.5:9b', 'llama3.2:3b', 'gemma3:1b'])
+
     def test_reuse_skips_only_the_model_port_and_keeps_backend_conflict_check(self):
         with patch.object(launcher.socket,'create_connection',side_effect=ConnectionRefusedError) as connect:
             launcher.require_free_ports(reuse_ollama=True)
