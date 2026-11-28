@@ -2,12 +2,13 @@
 
 [![Verify Personal Codex](https://github.com/SamarthRamesha/personal-codex/actions/workflows/verify.yml/badge.svg)](https://github.com/SamarthRamesha/personal-codex/actions/workflows/verify.yml)
 
-A local-first AI development workspace for your Mac, with a native application, reviewed coding actions, persistent history and a prepared private home-server backend.
+A private AI assistant for your Mac. Chat with an installed Ollama model, study local files, and review changes to coding projects. Your conversations stay available after you quit.
 
 **Current integration status — 28 November 2026:** real local-model coding and a supplied-baseline web calculator passed on the ARM64 Mac. Reviewed locked npm installation, owned plain-Node previews and isolated desktop chat have direct acceptance evidence. General Mac automation, broader framework support, JARVIS deployment and notarized distribution still have open gates. Stable main has not been changed by this debugging session. [Current evidence and limits](docs/PRODUCT_COMPLETION.md)
 
 ## Start here
 
+- [Install and use Personal Codex Daily](docs/DAILY_USE.md) — double-click the ARM64 candidate, start a chat, or attach a study file.
 - [Getting started](docs/GETTING_STARTED.md) — run the prepared Mac app or build from source.
 - [What works and what remains](docs/IMPLEMENTATION_MATRIX.md) — current evidence and limits.
 - [Mac automation preview](docs/MAC_AUTOMATION.md) — reviewed cross-app controls; actual UI acceptance pending.

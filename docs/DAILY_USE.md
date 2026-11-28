@@ -8,6 +8,14 @@
 
 The package is ad-hoc signed. If macOS blocks the download, use the [local build instructions](GETTING_STARTED.md). Keep Gatekeeper enabled. For artifact checksums and the separate Terminal launcher, see the [owner testing guide](FINAL_TESTING_GUIDE.md).
 
+If you need the Daily layout from a local build, run this after the regular native app builds, from the root of the matching source tree. Choose a new destination.
+
+```sh
+bash scripts/package_mac_daily.sh \
+  "desktop/src-tauri/target/release/bundle/macos/Personal Codex.app" \
+  "$HOME/Desktop/Personal Codex Daily.app"
+```
+
 ## Chat and study
 
 - Start a new conversation, choose a model, and type a question. Try **qwen3.5:9b** if installed. Switch to **llama3.2:3b** for lighter chat if it is installed. Personal Codex uses your installed models and requires no paid subscription.
