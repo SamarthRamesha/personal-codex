@@ -1,0 +1,162 @@
+import AppKit
+import PDFKit
+import Darwin
+
+@MainActor final class DailyLauncher: NSObject, NSApplicationDelegate {
+    private var process: Process?
+    private var log: URL?
+    private var stopping = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        do {
+            try launch()
+        } catch {
+            showFailure(error.localizedDescription)
+        }
+    }
+
+    private func launch() throws {
+        let files = FileManager.default
+        let (runtime, app) = try launcherPaths()
+        let support = try files.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                   appropriateFor: nil, create: true)
+        let profile = support.appendingPathComponent("Personal Codex Daily", isDirectory: true)
+        if !files.fileExists(atPath: profile.path) {
+            try files.createDirectory(at: profile, withIntermediateDirectories: false,
+                                      attributes: [.posixPermissions: 0o700])
+        }
+        let attributes = try files.attributesOfItem(atPath: profile.path)
+        guard attributes[.type] as? FileAttributeType == .typeDirectory,
+              attributes[.posixPermissions] as? Int == 0o700,
+              (attributes[.ownerAccountID] as? NSNumber)?.uint32Value == getuid() else {
+            throw LauncherError.message("The Daily profile must be an owner-only folder in Application Support.")
+        }
+
+        let path = "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        let candidates = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
+        guard let python = candidates.first(where: { files.isExecutableFile(atPath: $0) }) else {
+            throw LauncherError.message("Install Python 3.11 or later using python.org or Homebrew, then reopen Personal Codex Daily.")
+        }
+
+        let logURL = profile.appendingPathComponent("launch-\(UUID().uuidString).log")
+        guard files.createFile(atPath: logURL.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
+            throw LauncherError.message("Could not create a local startup log.")
+        }
+        log = logURL
+        let output = try FileHandle(forWritingTo: logURL)
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: python)
+        child.arguments = ["-I", runtime.appendingPathComponent("scripts/offline_workstation.py").path,
+                           "--auto-ollama", "--app", app.path, "--data-dir", profile.path]
+        child.currentDirectoryURL = runtime
+        guard let executable = Bundle.main.executableURL else {
+            throw LauncherError.message("The Daily launcher executable is unavailable.")
+        }
+        child.environment = ["HOME": files.homeDirectoryForCurrentUser.path, "PATH": path, "LANG": "en_US.UTF-8",
+                             "PERSONAL_CODEX_PDF_HELPER": executable.path]
+        child.standardOutput = output
+        child.standardError = output
+        child.terminationHandler = { [weak self] ended in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.process = nil
+                try? output.close()
+                if self.stopping {
+                    NSApp.reply(toApplicationShouldTerminate: true)
+                } else if ended.terminationStatus == 0 {
+                    try? files.removeItem(at: logURL)
+                    NSApp.terminate(nil)
+                } else {
+                    let handle = try? FileHandle(forReadingFrom: logURL)
+                    let data = try? handle?.read(upToCount: 8_192)
+                    try? handle?.close()
+                    let message = data.flatMap { String(data: $0, encoding: .utf8) }
+                    self.showFailure(message ?? "Could not start local services. Check the startup log.")
+                }
+            }
+        }
+        try child.run()
+        process = child
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let process, process.isRunning else { return .terminateNow }
+        stopping = true
+        process.terminate()
+        return .terminateLater
+    }
+
+    private func showFailure(_ message: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Personal Codex could not start"
+        alert.informativeText = String(message.suffix(1600))
+        alert.addButton(withTitle: "Close")
+        if log != nil { alert.addButton(withTitle: "Show Log in Finder") }
+        if alert.runModal() == .alertSecondButtonReturn, let log {
+            NSWorkspace.shared.activateFileViewerSelecting([log])
+        }
+        NSApp.terminate(nil)
+    }
+}
+
+enum LauncherError: LocalizedError {
+    case message(String)
+    var errorDescription: String? {
+        switch self { case .message(let text): return text }
+    }
+}
+
+func launcherPaths() throws -> (URL, URL) {
+    guard let resources = Bundle.main.resourceURL else {
+        throw LauncherError.message("Extract the complete Personal Codex Daily app before launching it.")
+    }
+    let runtime = resources.appendingPathComponent("runtime", isDirectory: true)
+    let app = Bundle.main.bundleURL.appendingPathComponent("Contents/Applications/Personal Codex.app")
+    let files = FileManager.default
+    guard files.isReadableFile(atPath: runtime.appendingPathComponent("scripts/offline_workstation.py").path),
+          files.isReadableFile(atPath: runtime.appendingPathComponent("app/server.py").path),
+          files.isExecutableFile(atPath: app.appendingPathComponent("Contents/MacOS/personal-codex").path) else {
+        throw LauncherError.message("The app is incomplete. Extract a fresh copy from the release archive.")
+    }
+    return (runtime, app)
+}
+
+struct PDFExcerpt: Encodable {
+    var pages: [String]
+    var omitted: Bool
+}
+
+func extractPDF(_ path: String) throws {
+    guard let document = PDFDocument(url: URL(fileURLWithPath: path)), !document.isLocked else {
+        throw LauncherError.message("Choose a readable, unlocked PDF.")
+    }
+    let limit = min(document.pageCount, 48)
+    var result = PDFExcerpt(pages: [], omitted: document.pageCount > limit)
+    var remaining = 12_000
+    for index in 0..<limit {
+        let body = document.page(at: index)?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let clipped = body.utf8.prefix(remaining)
+        result.pages.append(String(decoding: clipped, as: UTF8.self))
+        remaining -= clipped.count
+        if remaining == 0 {
+            result.omitted = true
+            break
+        }
+    }
+    FileHandle.standardOutput.write(try JSONEncoder().encode(result))
+}
+
+if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--extract-pdf" {
+    do { try extractPDF(CommandLine.arguments[2]); exit(0) }
+    catch { exit(1) }
+}
+if CommandLine.arguments.dropFirst().first == "--check-layout" {
+    _ = try launcherPaths()
+    exit(0)
+}
+let launcher = DailyLauncher()
+NSApplication.shared.setActivationPolicy(.accessory)
+NSApplication.shared.delegate = launcher
+NSApplication.shared.run()

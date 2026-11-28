@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 from itertools import islice
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -105,22 +106,29 @@ def labeled_excerpt(sections, *, omitted):
     return "\n\n".join(parts)
 
 
-def extract(path):
+def extract(path, *, pdf_helper=None):
     suffix = path.suffix.lower()
     if suffix == ".pdf":
-        try:
-            import pymupdf
-        except ImportError:
-            raise MissingPDFExtractor from None
-        with pymupdf.open(str(path)) as pdf:
-            if pdf.needs_pass:
-                raise ValueError("Password-protected PDF requires an unlocked local copy")
-            pages = ((f"Page {index + 1}", pdf[index].get_text(sort=True))
-                     for index in range(min(len(pdf), 48)))
-            result = labeled_excerpt(pages, omitted=len(pdf) > 48)
-            if not result:
-                raise NoPDFText
-            return result
+        if pdf_helper:
+            response = subprocess.run([pdf_helper, "--extract-pdf", str(path)], capture_output=True,
+                                      timeout=20, check=True)
+            data = json.loads(response.stdout)
+            pages = ((f"Page {index}", body) for index, body in enumerate(data["pages"], 1))
+            result = labeled_excerpt(pages, omitted=data["omitted"])
+        else:
+            try:
+                import pymupdf
+            except ImportError:
+                raise MissingPDFExtractor from None
+            with pymupdf.open(str(path)) as pdf:
+                if pdf.needs_pass:
+                    raise ValueError("Password-protected PDF requires an unlocked local copy")
+                pages = ((f"Page {index + 1}", pdf[index].get_text(sort=True))
+                         for index in range(min(len(pdf), 48)))
+                result = labeled_excerpt(pages, omitted=len(pdf) > 48)
+        if not result:
+            raise NoPDFText
+        return result
     if suffix in IMAGE_SUFFIXES:
         from PIL import Image
         with Image.open(path) as image:
@@ -143,7 +151,7 @@ def extract(path):
 
 if __name__ == "__main__":
     try:
-        print(extract(Path(sys.argv[1])))
+        print(extract(Path(sys.argv[1]), pdf_helper=sys.argv[2] if len(sys.argv) == 3 else None))
     except MissingPDFExtractor:
         sys.exit(3)
     except NoPDFText:

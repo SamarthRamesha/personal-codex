@@ -234,7 +234,9 @@ def print_doctor(report, *, as_json=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--reuse-ollama", action="store_true", help="use the existing loopback Ollama without starting, stopping or reconfiguring it")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--auto-ollama", action="store_true", help="reuse an existing verified loopback Ollama or start an owned daemon")
+    mode.add_argument("--reuse-ollama", action="store_true", help="use the existing loopback Ollama without starting, stopping or reconfiguring it")
     parser.add_argument("--model", help="installed Ollama tag to use (prefers a vetted installed model)")
     parser.add_argument("--project-root", type=Path, help="existing directory dedicated to the hackathon repositories")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data/offline")
@@ -250,6 +252,8 @@ def main():
             network_policy.model_tag(args.model)
         except ValueError as error:
             parser.error(str(error))
+    if args.auto_ollama:
+        args.reuse_ollama = listening(OLLAMA_PORT)
     if args.doctor:
         return print_doctor(doctor(args.data_dir.expanduser().absolute(),
                                    (args.app or DEFAULT_APP).expanduser().absolute(), args.model,
@@ -258,6 +262,8 @@ def main():
 
     if sys.platform != "darwin":
         parser.error("This launcher requires macOS")
+    if sys.version_info < (3, 11):
+        parser.error("Install Python 3.11 or newer to start Personal Codex.")
     app = args.app.expanduser().resolve() / APP_BINARY
     if not args.backend_only and not os.access(app, os.X_OK):
         parser.error("The built Personal Codex app was not found. Use --app with its full .app path.")
@@ -288,7 +294,7 @@ def main():
     # Keep the normal user cache and project toolchain. Drop inherited provider, proxy and
     # deployment environment settings for these managed processes. Retain existing CA
     # locations so verified HTTPS downloads use the same trust as the launcher.
-    env = {key: os.environ[key] for key in ("HOME", "PATH", "TMPDIR", "USER", "LOGNAME", "LANG", "SSL_CERT_FILE", "SSL_CERT_DIR") if key in os.environ}
+    env = {key: os.environ[key] for key in ("HOME", "PATH", "TMPDIR", "USER", "LOGNAME", "LANG", "SSL_CERT_FILE", "SSL_CERT_DIR", "PERSONAL_CODEX_PDF_HELPER") if key in os.environ}
     native_grant = secrets.token_urlsafe(32)
     processes = []
     try:

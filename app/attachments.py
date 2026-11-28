@@ -56,8 +56,14 @@ def import_selected(selection, data):
         copied = root / ("selected" + suffix)
         copied.write_bytes(content)
         env = {**local_runner.base_env(root), "TMPDIR": str(root)}
-        command = local_runner.sandboxed([sys.executable, "-I", "-B", str(engine), str(copied)],
-                                         reads=(root, engine), writes=(root,))
+        helper = os.environ.get("PERSONAL_CODEX_PDF_HELPER") if suffix == ".pdf" else None
+        argv = [sys.executable, "-I", "-B", str(engine), str(copied)]
+        readable = (root, engine)
+        if helper:
+            helper_path = Path(helper).resolve(strict=True)
+            readable += (helper_path,)
+            argv.append(str(helper_path))
+        command = local_runner.sandboxed(argv, reads=readable, writes=(root,))
         result = subprocess.run(command, cwd=root, env=env, capture_output=True, timeout=26)
         if suffix == ".pdf" and result.returncode == 3:
             raise ValueError("PDF text extraction is unavailable. Use a TXT export or prepare PyMuPDF for the offline launcher.")

@@ -1,5 +1,7 @@
 # Personal Codex owner testing guide
 
+For the packaged double-click launcher and first study session, see [Daily use](DAILY_USE.md). The checks below also cover the separate source-based launcher.
+
 ## No subscription or paid API is required
 
 Personal Codex runs entirely on the Mac with a local Ollama model. ChatGPT Plus,
