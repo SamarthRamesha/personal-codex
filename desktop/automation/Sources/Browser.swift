@@ -8,6 +8,20 @@ let browserIdentifiers: Set<String> = ["com.apple.Safari", "com.google.Chrome", 
     guard let focused = axValue(application, kAXFocusedWindowAttribute) else { return false }
     return CFEqual(focused, window)
 }
+// The address control belongs to browser chrome. A text field in page content must
+// never receive the reviewed URL, even if the focused window did not change.
+func browserChromeControl(_ field: AXUIElement, window: AXUIElement) -> Bool {
+    var element = field
+    for _ in 0..<16 {
+        if CFEqual(element, window) { return true }
+        let role = axString(element, kAXRoleAttribute)
+        if role == "AXWebArea" || role == "AXWindow" { return false }
+        guard let parent = axValue(element, kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { return false }
+        element = unsafeBitCast(parent, to: AXUIElement.self)
+    }
+    return false
+}
+
 @MainActor func browserKey(_ pid: pid_t, code: CGKeyCode, command: Bool = false) throws {
     guard CGPreflightPostEventAccess(), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
           let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
@@ -76,15 +90,19 @@ func permittedBrowserURL(_ raw: String) -> Bool {
           focusedWindow(application, equals: window), let focus = axValue(application, kAXFocusedUIElementAttribute),
           CFGetTypeID(focus) == AXUIElementGetTypeID() else { throw AutomationError.targetChanged }
     let field = unsafeBitCast(focus, to: AXUIElement.self)
-    guard ["AXTextField", "AXComboBox"].contains(axString(field, kAXRoleAttribute)),
+    guard browserChromeControl(field, window: window),
+          ["AXTextField", "AXComboBox"].contains(axString(field, kAXRoleAttribute)),
           !AutomationPolicy.sensitive(axString(field, kAXRoleAttribute), axString(field, kAXSubroleAttribute), axString(field, kAXTitleAttribute)),
           AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, url.absoluteString as CFString) == .success else { throw AutomationError.unsupported }
-    guard focusedWindow(application, equals: window) else { throw AutomationError.targetChanged }
+    guard focusedWindow(application, equals: window),
+          let confirmed = axValue(application, kAXFocusedUIElementAttribute), CFEqual(confirmed, field)
+          else { throw AutomationError.targetChanged }
     try browserKey(app.processIdentifier, code: 36)
     let navigationDeadline = ProcessInfo.processInfo.systemUptime + 4
     while ProcessInfo.processInfo.systemUptime < navigationDeadline {
         driver.scopedOrigin = nil
-        if focusedWindow(application, equals: window), let origin = AutomationPolicy.origin(url.absoluteString),
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+           focusedWindow(application, equals: window), let origin = AutomationPolicy.origin(url.absoluteString),
            let snapshot = try? driver.observe(scope: "browser-start"), snapshot.origin == origin {
             driver.scopedOrigin = snapshot.origin; return driver
         }

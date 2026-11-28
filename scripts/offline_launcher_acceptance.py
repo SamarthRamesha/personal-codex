@@ -55,7 +55,7 @@ HTTPServer(("127.0.0.1", 11434), Fixture).serve_forever()
         with (root / "launcher.log").open("w+b") as log:
             process = subprocess.Popen(
                 [sys.executable, str(launcher.ROOT / "scripts/offline_workstation.py"),
-                 "--backend-only", "--data-dir", str(profile)],
+                 "--backend-only", "--auto-ollama", "--data-dir", str(profile)],
                 env={**os.environ, "PATH": f"{root}{os.pathsep}{os.environ['PATH']}"},
                 stdout=log, stderr=subprocess.STDOUT,
             )
