@@ -118,6 +118,14 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "Personal Codex Daily.app" Personal-Codex-Daily.zip
           shasum -a 256 Personal-Codex-macOS.zip Personal-Codex-Daily.zip Personal-Codex-source.zip > Personal-Codex-macOS.sha256
           shasum -a 256 -c Personal-Codex-macOS.sha256
+      - name: Verify the extracted Daily release starts its bundled backend
+        if: github.ref == 'refs/heads/personal-codex/codex-integration'
+        run: |
+          extracted="$(mktemp -d "$RUNNER_TEMP/daily-check.XXXXXX")"
+          ditto -x -k "$RUNNER_TEMP/Personal-Codex-Daily.zip" "$extracted"
+          codesign --verify --deep --strict "$extracted/Personal Codex Daily.app"
+          bash scripts/report_ci_failure.sh "Extracted Daily backend" \
+            python3 scripts/offline_launcher_acceptance.py --daily "$extracted/Personal Codex Daily.app"
       - name: Upload the integration candidate and synthetic task evidence
         if: github.ref == 'refs/heads/personal-codex/codex-integration'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the production launcher with a scripted Ollama inventory on a disposable Mac runner."""
 
+import argparse
 from http.client import HTTPConnection
 import json
 import os
@@ -26,6 +27,13 @@ def catalog(token=None):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--daily", type=Path, help="verify a staged or extracted Daily app with its bundled runtime")
+    args = parser.parse_args()
+    runtime = (args.daily.resolve(strict=True) / "Contents/Resources/runtime") if args.daily else launcher.ROOT
+    script = runtime / "scripts/offline_workstation.py"
+    if not script.is_file() or not (runtime / "app/server.py").is_file():
+        raise ValueError("The selected runtime does not include the launcher and backend")
     if sys.platform != "darwin":
         raise SystemExit("Launcher acceptance requires macOS")
     launcher.require_free_ports()
@@ -54,10 +62,10 @@ HTTPServer(("127.0.0.1", 11434), Fixture).serve_forever()
         profile = root / "profile"
         with (root / "launcher.log").open("w+b") as log:
             process = subprocess.Popen(
-                [sys.executable, str(launcher.ROOT / "scripts/offline_workstation.py"),
+                [sys.executable, "-I", str(script),
                  "--backend-only", "--auto-ollama", "--data-dir", str(profile)],
                 env={**os.environ, "PATH": f"{root}{os.pathsep}{os.environ['PATH']}"},
-                stdout=log, stderr=subprocess.STDOUT,
+                cwd=root, stdout=log, stderr=subprocess.STDOUT,
             )
             try:
                 deadline = time.monotonic() + 55
@@ -97,6 +105,7 @@ HTTPServer(("127.0.0.1", 11434), Fixture).serve_forever()
                     raise AssertionError(f"Owned listener on port {port} did not stop")
             except ConnectionRefusedError:
                 pass
+    print(f"Runtime under test: {'bundled Daily' if args.daily else 'source'}")
     print("Offline launcher started the private backend, selected the sole fixture model, and stopped both listeners.")
 
 
