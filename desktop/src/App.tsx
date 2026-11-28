@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
-import 'katex/dist/katex.min.css';
+import { ChatMarkdown } from './ChatMarkdown';
 import { listen } from '@tauri-apps/api/event';
 import { NewProjectDialog } from './NewProjectDialog';
 import { FullTaskDialog } from './FullTaskDialog';
@@ -80,6 +77,8 @@ export default function App(){
   const [fullDialog,setFullDialog]=useState<{prompt:string;mode:'new'|'existing'|'registered'}|null>(null);
   const [copiedCommands,setCopiedCommands]=useState(false);
   const [macAppQuery,setMacAppQuery]=useState('');
+  const [decision,setDecision]=useState<{project:Project;displayDraft:string;note:string}|null>(null);
+  const [savedNote,setSavedNote]=useState('');
   const [macActions,setMacActions]=useState(false),[macAutomation,setMacAutomation]=useState(false);
   const [projectPrompt,setProjectPrompt]=useState<string|null>(null),[existingProject,setExistingProject]=useState(false);
   const [attachmentVersion,setAttachmentVersion]=useState(0);
@@ -93,7 +92,7 @@ export default function App(){
   const paneRef=useRef(pane);
   taskRef.current=taskId;
   paneRef.current=pane;
-  const streamEpoch=useRef(0),bottom=useRef<HTMLDivElement>(null),chatRef=useRef(chatId),lastSeq=useRef<Record<string,number>>({});
+  const streamEpoch=useRef(0),conversationScroll=useRef<HTMLDivElement>(null),followConversation=useRef(true),chatRef=useRef(chatId),lastSeq=useRef<Record<string,number>>({});
   chatRef.current=chatId;
   const provider=providers.find(x=>x.id===providerId), selectedProject=projects.find(x=>x.id===projectId),active=detail?.active_messages||[];
   const selectedTask=tasks.find(x=>x.id===taskId);
@@ -234,7 +233,11 @@ export default function App(){
     };
     follow();return()=>{controller.abort();streamEpoch.current++;};
   },[activeKey,chatId,connected,loadChat,refresh]);
-  useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'});},[detail?.conversation.messages.map(x=>x.content.length).join(',')]);
+  useEffect(()=>{followConversation.current=true;},[chatId,pane]);
+  useEffect(()=>{
+    const area=conversationScroll.current;
+    if(area&&followConversation.current)area.scrollTop=area.scrollHeight;
+  },[detail,pane]);
   useEffect(()=>{
     const handler=(event:KeyboardEvent)=>{if((event.metaKey||event.ctrlKey)&&event.key==='n'){event.preventDefault();setChatId('');setDetail(null);setDraft('');setPane('chat');}if((event.metaKey||event.ctrlKey)&&event.key==='k'){event.preventDefault();document.querySelector<HTMLInputElement>('[aria-label="Search conversations"]')?.focus();}if((event.metaKey||event.ctrlKey)&&event.key===','){event.preventDefault();setSettings(true);}};
     window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);
@@ -242,7 +245,7 @@ export default function App(){
   function clearSession(){
     chatListRequest.current++;
     streamEpoch.current++;chatRef.current='';lastSeq.current={};
-    setConnected(false);setOffline(false);setHealth('Disconnected');setExecutionEnabled(false);setChatId('');setTaskId('');setProjectId('');setProviderId('');setModel('');
+    setDecision(null);setSavedNote('');setConnected(false);setOffline(false);setHealth('Disconnected');setExecutionEnabled(false);setChatId('');setTaskId('');setProjectId('');setProviderId('');setModel('');
     taskRequest.current++;taskRef.current='';
     setDetail(null);setChats([]);setProjects([]);setProviders([]);setTasks([]);setFiles([]);setTaskView(null);setFile(null);setDiagnostics(null);setTaskPrompt('');
   }
@@ -265,6 +268,12 @@ export default function App(){
     void doConnect();
   },[offlineLaunch]);
   async function send(){if(!draft.trim()||active.length||sendPending.current)return;
+    const memory=draft.trim().match(/^remember (?:this )?(?:project )?decision(?:\s*:\s*([\s\S]+))?$/i);
+    if(memory&&selectedProject){
+      setDecision({project:selectedProject,displayDraft:draft,note:(memory[1]||'').slice(0,2000)});
+      return;
+    }
+    setSavedNote('');
     const appName=draft.trim().match(/^open\s+(Calculator|Notes|TextEdit|Calendar|Preview|Safari)[.!]?$/i)?.[1]
       ??draft.trim().match(/^open (?:the )?app(?: called| named)? ([\p{L}\p{N}][\p{L}\p{N} ._-]{0,60})$/iu)?.[1];
     if(native&&appName){
@@ -359,7 +368,7 @@ export default function App(){
       setAgentRun(current);setConfirmRun(false);
     });
   }
-  function resetChat(){setChatId('');chatRef.current='';setDetail(null);setDraft('');setPane('chat');}
+  function resetChat(){setSavedNote('');setChatId('');chatRef.current='';setDetail(null);setDraft('');setPane('chat');}
   async function afterChatAction(removedId?:string){
     if(removedId){const next=selectionAfterDelete(removedId,chatRef.current);setChatId(next);chatRef.current=next;if(!next)setDetail(null);}
     await act('Updating conversations',refreshChats);
@@ -397,9 +406,11 @@ export default function App(){
       <div className="view-tabs"><button className={pane==='chat'?'active':''} onClick={()=>setPane('chat')}><MessageSquare size={14}/>Conversation</button><button className={pane==='work'?'active':''} onClick={()=>{if(selectedTask)setProjectId(selectedTask.project_id);setPane('work');}}><Code2 size={15}/>Workspace{visibleApprovals.length>0&&<span className="count">{visibleApprovals.length}</span>}</button><div className="tab-spacer"/><span className="private-label"><ShieldCheck size={12}/>Private by default</span></div>
       {error&&<div className="error" role="alert"><span>{error}</span><button title="Dismiss error" onClick={()=>setError('')}><X size={14}/></button></div>}
       {pane==='chat'?<>
-        <div className="conversation-scroll">
-          {!detail?.conversation.messages.length?<div className="welcome"><div className="welcome-icon"><Code2 size={28}/></div><h1>How can I help?</h1><div className="suggestions">{['Explain a topic step by step','Quiz me on what I’m studying','Help me build a small app'].map((text,i)=><button key={text} onClick={()=>{setDraft(text);document.querySelector<HTMLTextAreaElement>('[aria-label=Message]')?.focus();}}>{i===0?<Folder size={17}/>:i===1?<Code2 size={17}/>:<ShieldCheck size={17}/>}<span>{text}</span><ChevronRight size={15}/></button>)}</div></div>:<div className="messages">{detail.conversation.messages.map((m,index)=><article className={`message ${m.role}`} key={m.id}><div className="message-avatar">{m.role==='assistant'?<Code2 size={17}/>:<span>Y</span>}</div><div className="message-body"><div className="message-meta"><strong>{m.role==='assistant'?'Personal Codex':'You'}</strong>{m.role==='assistant'&&<span>{m.model||'Local model'}{messageMeta(m.status,m.latency_ms)}</span>}</div><div className="markdown"><ReactMarkdown remarkPlugins={[remarkGfm,remarkMath]} rehypePlugins={[[rehypeKatex,{trust:false}]]} components={{a:({children})=><span>{children}</span>,img:()=>null,pre:({children})=><div className="code-block"><div className="code-label">Code<button title="Copy code" onClick={e=>{const pre=e.currentTarget.closest('.code-block')?.querySelector('pre');if(pre)navigator.clipboard.writeText(pre.textContent||'');}}><Copy size={13}/>Copy</button></div><pre>{children}</pre></div>}}>{m.content||' '}</ReactMarkdown>{m.status==='streaming'&&<span className="typing"/>}</div>{m.error&&<p className="message-error">{m.error}</p>}<div className="message-tools"><button onClick={()=>navigator.clipboard.writeText(m.content)} title="Copy message"><Copy size={13}/></button>{m.role==='assistant'&&index===detail.conversation.messages.length-1&&!active.length&&messageState(m.status).canRegenerate&&<button disabled={!!busy||!providerId} onClick={()=>act('Regenerating',async()=>{await api(`/api/conversations/${chatId}/regenerate`,'POST',{provider_id:providerId,model});await loadChat(chatId);})}><RefreshCw size={13}/>{regenerateLabel(m.status)}</button>}</div></div></article>)}</div>}
-          <div ref={bottom}/>
+        <div className="conversation-scroll" ref={conversationScroll} onScroll={event=>{
+          const area=event.currentTarget;
+          followConversation.current=area.scrollHeight-area.scrollTop-area.clientHeight<80;
+        }}>
+          {!detail?.conversation.messages.length?<div className="welcome"><div className="welcome-icon"><Code2 size={28}/></div><h1>How can I help?</h1><div className="suggestions">{['Explain a topic step by step','Quiz me on what I’m studying','Help me build a small app'].map((text,i)=><button key={text} onClick={()=>{setDraft(text);document.querySelector<HTMLTextAreaElement>('[aria-label=Message]')?.focus();}}>{i===0?<Folder size={17}/>:i===1?<Code2 size={17}/>:<ShieldCheck size={17}/>}<span>{text}</span><ChevronRight size={15}/></button>)}</div></div>:<div className="messages">{detail.conversation.messages.map((m,index)=><article className={`message ${m.role}`} key={m.id}><div className="message-avatar">{m.role==='assistant'?<Code2 size={17}/>:<span>Y</span>}</div><div className="message-body"><div className="message-meta"><strong>{m.role==='assistant'?'Personal Codex':'You'}</strong>{m.role==='assistant'&&<span>{m.model||'Local model'}{messageMeta(m.status,m.latency_ms)}</span>}</div><div className="markdown"><ChatMarkdown text={m.content} streaming={m.status==='streaming'}/></div>{m.error&&<p className="message-error">{m.error}</p>}<div className="message-tools"><button onClick={()=>navigator.clipboard.writeText(m.content)} title="Copy message"><Copy size={13}/></button>{m.role==='assistant'&&index===detail.conversation.messages.length-1&&!active.length&&messageState(m.status).canRegenerate&&<button disabled={!!busy||!providerId} onClick={()=>act('Regenerating',async()=>{await api(`/api/conversations/${chatId}/regenerate`,'POST',{provider_id:providerId,model});await loadChat(chatId);})}><RefreshCw size={13}/>{regenerateLabel(m.status)}</button>}</div></div></article>)}</div>}
         </div>
         <div className="composer-wrap">
         {offline&&offlineLaunch&&<div className="attachment-tools">
@@ -407,7 +418,7 @@ export default function App(){
           {dropReady&&<button disabled={!!busy||(!projectId&&!chatId&&!providerId)} onClick={()=>attachFile(true)}>Attach dropped file</button>}
           {attachments.map(item=><details key={item.id}><summary>{item.name} · {item.mechanism}</summary><pre>{item.excerpt}</pre></details>)}
         </div>}
-        <div className="context-row"><select aria-label="Conversation project" value={projectId} onChange={e=>setProjectId(e.target.value)}><option value="">Personal workspace</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>{chatId&&<ChatContext key={chatId} conversationId={chatId}/>}{chatId&&projectId&&<button disabled={!!busy} onClick={()=>act('Creating task',async()=>{const task=await api<{id:string}>(`/api/conversations/${chatId}/task`,'POST',{project_id:projectId,prompt:draft.trim()||undefined});setTaskId(task.id);setPane('work');await refresh();})}><GitBranch size={13}/>Create coding task</button>}</div><div className="composer"><textarea aria-label="Message" placeholder={connected?'Ask, plan, or build something…':'Connect your backend to begin…'} value={draft} disabled={!connected} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send();}}}/><div className="composer-toolbar"><div className="model-selector"><span className="model-dot"/><select aria-label="Provider" value={providerId} onChange={e=>selectProvider(e.target.value)}><option value="">Select provider</option>{providers.filter(p=>p.enabled&&!p.cloud_allowed&&p.kind!=='respan-gateway').map(p=><option key={p.id} value={p.id}>{p.kind} · {p.model}</option>)}</select>{models.length>0&&<><ChevronDown size={11}/><select aria-label="Installed model" value={model||provider?.model||''} onChange={e=>{const chosen=e.target.value;const owner=providerForModel(providers,chosen);setModel(chosen);if(owner)setProviderId(owner.id);}}>{models.map(m=><option key={m}>{m}</option>)}</select></>}<span className="local-badge">{offline?'LOCAL OLLAMA':provider?.kind==='mac-worker'?'MAC':'BACKEND'}</span></div>{active.length?<button className="send stop" title="Stop generation" onClick={()=>act('Stopping',async()=>{await api(`/api/conversations/${chatId}/messages/${active[0]}/stop`,'POST');})}><Square size={14} fill="currentColor"/></button>:<button className="send" title="Send message" disabled={!draft.trim()||!connected||!providerId||!!busy} onClick={send}><ArrowUp size={18}/></button>}</div></div><p className="composer-note">{busy||(offline?'Offline chats stay on this Mac.':'')}<span>↵ Send · ⇧ ↵ New line</span></p></div>
+        <div className="context-row"><select aria-label="Conversation project" value={projectId} onChange={e=>setProjectId(e.target.value)}><option value="">Personal workspace</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>{chatId&&<ChatContext key={chatId} conversationId={chatId}/>}{chatId&&projectId&&<button disabled={!!busy} onClick={()=>act('Creating task',async()=>{const task=await api<{id:string}>(`/api/conversations/${chatId}/task`,'POST',{project_id:projectId,prompt:draft.trim()||undefined});setTaskId(task.id);setPane('work');await refresh();})}><GitBranch size={13}/>Create coding task</button>}</div><div className="composer"><textarea aria-label="Message" placeholder={connected?'Ask, plan, or build something…':'Connect your backend to begin…'} value={draft} disabled={!connected} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send();}}}/><div className="composer-toolbar"><div className="model-selector"><span className="model-dot"/><select aria-label="Provider" value={providerId} onChange={e=>selectProvider(e.target.value)}><option value="">Select provider</option>{providers.filter(p=>p.enabled&&!p.cloud_allowed&&p.kind!=='respan-gateway').map(p=><option key={p.id} value={p.id}>{p.kind} · {p.model}</option>)}</select>{models.length>0&&<><ChevronDown size={11}/><select aria-label="Installed model" value={model||provider?.model||''} onChange={e=>{const chosen=e.target.value;const owner=providerForModel(providers,chosen);setModel(chosen);if(owner)setProviderId(owner.id);}}>{models.map(m=><option key={m}>{m}</option>)}</select></>}<span className="local-badge">{offline?'LOCAL OLLAMA':provider?.kind==='mac-worker'?'MAC':'BACKEND'}</span></div>{active.length?<button className="send stop" title="Stop generation" onClick={()=>act('Stopping',async()=>{await api(`/api/conversations/${chatId}/messages/${active[0]}/stop`,'POST');})}><Square size={14} fill="currentColor"/></button>:<button className="send" title="Send message" disabled={!draft.trim()||!connected||!providerId||!!busy} onClick={send}><ArrowUp size={18}/></button>}</div></div><p className="composer-note">{busy||savedNote||(offline?'Offline chats stay on this Mac.':'')}<span>↵ Send · ⇧ ↵ New line</span></p></div>
       </>:<div className="workspace">
         <aside className="file-tree"><div className="section-label">PROJECT FILES<Folder size={13}/></div>{!projectId&&<p className="muted small">Choose a project in the sidebar.</p>} {(agentRun?.files?.length?agentRun.files:files).map(path=><button key={path} className={file?.path===path?'chosen':''} onClick={()=>act('Reading file',async()=>setFile(await api<FileView>(agentRun?.files?.length?`/api/tasks/${taskId}/autonomous/file?path=${encodeURIComponent(path)}`:`/api/projects/${projectId}/file?path=${encodeURIComponent(path)}`)))}><FileCode2 size={13}/><span>{path}</span></button>)}</aside>
         <div className="work-content"><div className="work-header"><select aria-label="Coding task" value={taskId} onChange={e=>{
@@ -516,6 +527,21 @@ export default function App(){
     {fullDialog&&<FullTaskDialog initialPrompt={fullDialog.prompt} initialMode={fullDialog.mode} project={selectedProject}
       provider={providerId} close={()=>setFullDialog(null)} started={fullStarted}/>}
     {projectPrompt!==null&&<NewProjectDialog initialPrompt={projectPrompt} existing={existingProject} close={()=>setProjectPrompt(null)} created={projectCreated}/>}
+    {decision&&<div className="modal-backdrop"><section className="settings-modal" role="dialog" aria-modal="true" aria-label="Save project decision">
+      <div className="modal-title"><h2>Save a decision for {decision.project.name}</h2></div>
+      <p>Future conversations for this project can use this note.</p>
+      <label>Decision<textarea autoFocus aria-label="Decision" maxLength={2000} value={decision.note}
+        disabled={!!busy} onChange={event=>setDecision({...decision,note:event.target.value})}/></label>
+      <div className="button-row">
+        <button className="primary" disabled={!!busy||!decision.note.trim()} onClick={()=>act('Saving decision',async()=>{
+          await api(`/api/projects/${decision.project.id}/memory`,'POST',{kind:'decision',content:decision.note.trim()});
+          setDraft(current=>current===decision.displayDraft?'':current);
+          setSavedNote(`Decision saved for ${decision.project.name}.`);setDecision(null);
+        })}>Save decision</button>
+        <button disabled={!!busy} onClick={()=>setDecision(null)}>Cancel</button>
+      </div>
+      {error&&<p className="message-error" role="alert">{error}</p>}
+    </section></div>}
     {macActions&&<MacActions initialQuery={macAppQuery} close={()=>{setMacActions(false);if(!connected)setSettings(true);}}/>}
     {macAutomation&&<MacAutomation close={()=>{setMacAutomation(false);if(!connected)setSettings(true);}}/>}
     {settings&&!macActions&&!macAutomation&&<div className="modal-backdrop"><section className="settings-modal"><div className="modal-title"><div><p className="eyebrow">PERSONAL CODEX</p><h2>Connection & settings</h2></div><button title="Close settings" onClick={()=>setSettings(false)}><X size={18}/></button></div>{offlineLaunch?<p className="muted">Connect to the offline backend at {offlineAddress}. Your local owner file authenticates this session.</p>:<><p className="muted">Connect to your own backend. Remote connections require verified HTTPS on your Tailscale hostname and an owner token.</p><label>Backend URL<input value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://jarvis.your-tailnet.ts.net:8787" autoComplete="off"/></label></>}{native&&!offlineLaunch&&<label>Owner token<input type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="Required for authenticated backends" autoComplete="off"/><small>Held in native process memory for this connection. Never saved in browser storage.</small></label>}{!native&&<p className="notice">Browser development preview connects only through the local Vite proxy. Use the native app for remote authentication.</p>}<div className="button-row"><button className="primary" disabled={!!busy||offlineLaunch===null} onClick={doConnect}>{busy==='Connecting'?'Connecting…':connected?'Reconnect':offlineLaunch?'Connect local AI':'Connect backend'}</button>{connected&&<button onClick={()=>act('Disconnecting',async()=>{await disconnect();clearSession();})}><Unplug size={14}/>Disconnect</button>}</div>{error&&<p className="message-error" role="alert">{error}</p>}{connected&&<><hr/><h3>Resources & recovery</h3>{diagnostics&&<div className="diagnostics"><div><span>Free storage</span><strong>{(diagnostics.storage.free_bytes/1e9).toFixed(1)} GB</strong></div><div><span>Safety reserve</span><strong>{(diagnostics.storage.reserve_bytes/1e9).toFixed(0)} GB</strong></div><div><span>Managed data / budget</span><strong>{(diagnostics.storage.managed_bytes/1e6).toFixed(1)} MB / {(diagnostics.storage.budget_bytes/1e9).toFixed(0)} GB</strong></div><div><span>Verified snapshots retained</span><strong>{diagnostics.backups.count} / 7</strong></div><div><span>Conversation rows</span><strong>{diagnostics.conversation_rows.messages} messages · {diagnostics.conversation_rows.chunks} stream chunks</strong></div><p className="muted small">{diagnostics.storage.scope}</p>{diagnostics.storage.warnings.map(w=><p className="message-error" key={w}>{w}</p>)}</div>}<button disabled={!!busy} onClick={()=>act('Creating verified snapshot',async()=>{await api('/api/maintenance/backup','POST',{});setDiagnostics(await api('/api/diagnostics'));})}>Create verified database snapshot</button><button disabled={!!busy||!diagnostics?.conversation_rows.prunable_chunks} onClick={()=>act('Compacting finished answers',async()=>{await api('/api/maintenance/compact','POST',{});setDiagnostics(await api('/api/diagnostics'));})}>Compact finished answers{diagnostics?.conversation_rows.prunable_chunks?` (${diagnostics.conversation_rows.prunable_chunks} chunks)`:''}</button><hr/><h3>Local inference</h3><ModelDetails model={modelCatalog.find(entry=>entry.name===(model||provider?.model))} context={configuredContext}/>{offline?<p className="muted small">The provider selector switches between the configured local Ollama models.</p>:<><p className="muted small">Register backend loopback Ollama or an outbound Mac worker. No models are downloaded.</p><label>Inference location<select value={providerKind} onChange={e=>setProviderKind(e.target.value)}><option value="ollama">Backend loopback Ollama</option><option value="mac-worker">Mac worker (outbound only)</option></select></label><label>{providerKind==='ollama'?'Ollama endpoint':'Mac worker uses its fixed loopback Ollama endpoint'}<input disabled={providerKind!=='ollama'} value={providerKind==='ollama'?providerEndpoint:'No inbound Mac listener'} onChange={e=>setProviderEndpoint(e.target.value)}/></label><label>Exact installed model name<input value={providerModel} onChange={e=>setProviderModel(e.target.value)} placeholder="Use a name from ollama list"/></label><button disabled={!!busy||!providerModel} onClick={()=>act('Registering provider',async()=>{const p=await api<{id:string}>('/api/providers','POST',{kind:providerKind,endpoint:providerKind==='ollama'?providerEndpoint:'',model:providerModel});await refresh();setProviderId(p.id);setModel(providerModel);setProviderModel('');})}>Register local provider</button></>}{provider?.health?.issues?.map(issue=><p className="muted small" key={issue}>{issue}</p>)}<hr/><h3>{newProject?'Register a project':'Projects'}</h3><label>Repository path on the backend<input value={projectPath} onChange={e=>setProjectPath(e.target.value)} placeholder="/path/to/your/repository"/></label><button disabled={!!busy||!projectPath} onClick={()=>act('Registering project',async()=>{const p=await api<Project>('/api/projects','POST',{path:projectPath});await refresh();setProjectId(p.id);setProjectPath('');setNewProject(false);})}>Register repository</button></>}<footer><ShieldCheck size={14}/>No telemetry. No automatic cloud fallback.</footer></section></div>}
