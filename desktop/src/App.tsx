@@ -16,7 +16,7 @@ import { ProjectReadiness } from './ProjectReadiness';
 import { ProjectTaskList } from './ProjectTaskList';
 import { activityNote, activityRows } from './activityFeed';
 import type { ActivityEvent } from './activityFeed';
-import { canCancelTask, needsOwnerAttention, taskDetail } from './projectTaskSummary';
+import { canCancelTask, needsOwnerAttention, taskDetail, taskLabel, taskPhase } from './projectTaskSummary';
 import { providerForModel } from './providerChoice';
 import { RoundEvidenceView } from './RoundEvidence';
 import { TaskReportPanel } from './TaskReport';
@@ -195,6 +195,26 @@ export default function App(){
     const timer=setInterval(poll,1800);
     return()=>{stale=true;clearInterval(timer);};
   },[offline,connected,taskId]);
+  // A full task can finish while the owner is looking at another task or a chat.
+  // Keep the saved history current until every tracked run leaves its running state.
+  const runningTaskInHistory=tasks.some(task=>taskPhase(task.status)==='running');
+  useEffect(()=>{
+    if(!offline||!connected||!runningTaskInHistory)return;
+    let stale=false, pending=false;
+    const timer=setInterval(async()=>{
+      if(pending)return;
+      pending=true;
+      try {
+        const history=await api<Task[]>('/api/tasks');
+        if(!stale)setTasks(history);
+      } catch {
+        // The selected-task poll and explicit Refresh report connection errors.
+      } finally {
+        pending=false;
+      }
+    },3000);
+    return()=>{stale=true;clearInterval(timer);};
+  },[offline,connected,runningTaskInHistory]);
   useEffect(()=>{if(!chatId||!connected)return;setDetail(null);act('Loading',()=>loadChat(chatId,true));},[chatId,connected,loadChat,act]);
   useEffect(()=>{
     if(!providerId||!connected){setModels([]);setModelCatalog([]);setConfiguredContext(null);return;}
@@ -433,7 +453,7 @@ export default function App(){
           const chosen=tasks.find(task=>task.id===e.target.value);
           if(chosen)setProjectId(chosen.project_id);
           setTaskId(e.target.value);
-        }}><option value="">Choose a coding task</option>{tasks.filter(t=>!projectId||t.project_id===projectId).map(t=><option value={t.id} key={t.id}>{t.prompt.slice(0,80)} · {t.id===taskId&&agentRun?.full_task?agentRun.status:t.status}</option>)}</select>{taskId&&canCancelTask(taskStatus||selectedTask?.status||'')&&<button onClick={()=>{api(`/api/tasks/${taskId}/cancel`,'POST',{reason:'Stopped from desktop'}).then(()=>loadTask(taskId)).then(()=>refresh()).catch(e=>setError(errorText(e)));}} disabled={!connected}><Square size={12}/>Cancel task</button>}</div>
+        }}><option value="">Choose a coding task</option>{tasks.filter(t=>!projectId||t.project_id===projectId).map(t=><option value={t.id} key={t.id}>{t.prompt.slice(0,80)} · {taskLabel(t.id===taskId&&agentRun?.full_task?agentRun.status:t.status)}</option>)}</select>{taskId&&canCancelTask(taskStatus||selectedTask?.status||'')&&<button onClick={()=>{api(`/api/tasks/${taskId}/cancel`,'POST',{reason:'Stopped from desktop'}).then(()=>loadTask(taskId)).then(()=>refresh()).catch(e=>setError(errorText(e)));}} disabled={!connected}><Square size={12}/>Cancel task</button>}</div>
           {connected&&projectId&&!taskId&&<form className="task-controls" onSubmit={event=>{event.preventDefault();createProjectTask();}}>
             <label>Requested change<textarea value={taskPrompt} onChange={event=>setTaskPrompt(event.target.value)}/></label>
             <button className="primary" type="submit" disabled={!!busy||!taskPrompt.trim()}>Create coding task</button>
