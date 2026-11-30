@@ -24,15 +24,19 @@ def main():
     parser.add_argument("--scenario", choices=("create", "repair", "pdf", "ocr", "typescript", "react"), default="create")
     parser.add_argument("--cancel-resume", action="store_true", help="Stop the first fixture model round and explicitly resume")
     parser.add_argument("--live", action="store_true", help="Use the already running local Ollama model")
+    parser.add_argument('--daily',type=Path,help='use this packaged backend instead of the source checkout')
+    parser.add_argument('--private-hybrid',action='store_true',help='exercise the integrated Daily workstation policy')
     args = parser.parse_args()
+    if args.daily:sys.path.insert(0,str(args.daily.resolve(strict=True)/'Contents/Resources/runtime'))
     output = args.output.resolve()
     output.mkdir(mode=0o700)
     data = output / "state"
     places = output / "chosen-parent"
     places.mkdir(mode=0o700)
     os.environ.update(PERSONAL_CODEX_DATA=str(data), PERSONAL_CODEX_PROJECT_ROOTS=str(output / "allowed-managed"),
-                      PERSONAL_CODEX_INFERENCE_POLICY="offline", PERSONAL_CODEX_NATIVE_GRANT=secrets.token_urlsafe(32))
+                      PERSONAL_CODEX_INFERENCE_POLICY="private-hybrid" if args.private_hybrid else "offline", PERSONAL_CODEX_NATIVE_GRANT=secrets.token_urlsafe(32))
     from app import local_runner, network_policy, security, server
+    if args.daily:assert Path(server.__file__).is_relative_to(args.daily.resolve()/'Contents/Resources/runtime'),'Wrong backend source selected'
     token = secrets.token_urlsafe(32)
     server.AUTH = security.OwnerAuth(token)
     server.STORE = server.Store()

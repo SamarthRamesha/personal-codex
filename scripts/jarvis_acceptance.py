@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Explicit real-JARVIS acceptance on synthetic data; never opens an owner database.
 
-Requires the approved server and existing SSH identity. The outage is injected
-only in this test process, without stopping JARVIS or changing networking.
+Requires the approved server and existing SSH identity. By default the outage is injected only in this test process. An explicitly
+provided runtime-control script can instead restart only the approved model.
 """
 import argparse
 from http.client import HTTPConnection
@@ -16,6 +16,22 @@ import socket
 import subprocess
 import time
 from unittest.mock import patch
+from urllib.parse import urlsplit
+
+
+def temporary_control(args,operation):
+    if not args.temporary_runtime_control:raise ValueError('Explicit temporary-runtime control file required')
+    from app import jarvis
+    address=urlsplit(jarvis.endpoint(args.address))
+    if address.scheme!='ssh':raise ValueError('Temporary model control requires the existing SSH identity')
+    result=subprocess.run(['/usr/bin/ssh','-i',str(Path.home()/'.ssh/personal_codex_jarvis_2026'),
+        '-oBatchMode=yes','-oStrictHostKeyChecking=yes','-oForwardAgent=no',address.username+'@'+address.hostname,
+        'python3','-',operation],input=args.temporary_runtime_control.read_bytes(),capture_output=True,timeout=25)
+    if result.returncode:
+        receipt=args.output/f'temporary-{operation}-failure.txt'
+        receipt.write_bytes(result.stdout+result.stderr);receipt.chmod(0o600)
+        raise AssertionError('Owned temporary runtime control failed; review its private receipt')
+    print(result.stdout.decode(),flush=True)
 
 
 def startup_acceptance(args,root):
@@ -42,8 +58,11 @@ def startup_acceptance(args,root):
         finally:conn.close()
     evidence={'real_server':True,'automatic_connection':True,'checks':checks,'cycles':cycles}
     chat=None
+    model_stopped=False
     try:
         for cycle in range(2):
+            if cycle==1 and args.temporary_runtime_control:
+                temporary_control(args,'stop');model_stopped=True
             process=None;started=time.monotonic()
             with (args.output/f'backend-{cycle}.log').open('xb') as log:
                 try:
@@ -60,6 +79,15 @@ def startup_acceptance(args,root):
                             time.sleep(.1)
                     ready=time.monotonic()-started
                     check(f'local backend starts independently {cycle}',health.get('ok') is True)
+                    if model_stopped:
+                        while api('/api/jarvis/status')['status']!='offline':
+                            if time.monotonic()>=deadline:raise AssertionError('Unavailable model was not reported offline')
+                            time.sleep(.2)
+                        sent=api(f'/api/conversations/{chat}/messages',{'content':'What is 8 multiplied by 7? Answer briefly.'})
+                        stream=api(f"/api/conversations/{chat}/messages/{sent['assistant_message_id']}/stream",raw=True)
+                        recovered=api(f'/api/conversations/{chat}')['conversation']['messages'][-1]
+                        check('actual server outage at app startup uses real Mac fallback','event: token' in stream and recovered['inference_location']=='mac-local' and recovered['fallback_from']=='jarvis' and recovered['model']==args.mac_model and '56' in recovered['content'])
+                        temporary_control(args,'start');model_stopped=False;deadline=time.monotonic()+45
                     while True:
                         state=api('/api/jarvis/status')
                         if state['status']=='available':break
@@ -75,8 +103,13 @@ def startup_acceptance(args,root):
                         detail=api(f'/api/conversations/{chat}')['conversation']['messages'][-1]
                         check('real server answer after automatic startup','event: token' in stream and detail['inference_location']=='jarvis' and '63' in detail['content'])
                     else:
-                        detail=api(f'/api/conversations/{chat}')['conversation']['messages'][-1]
-                        check('saved server answer survives backend restart',detail['inference_location']=='jarvis' and '63' in detail['content'])
+                        history=api(f'/api/conversations/{chat}')['conversation']['messages']
+                        check('saved server answer survives backend restart',any(m.get('inference_location')=='jarvis' and '63' in m['content'] for m in history))
+                        if args.temporary_runtime_control:
+                            sent=api(f'/api/conversations/{chat}/messages',{'content':'What is 9 multiplied by 8? Answer briefly.'})
+                            api(f"/api/conversations/{chat}/messages/{sent['assistant_message_id']}/stream",raw=True)
+                            restored=api(f'/api/conversations/{chat}')['conversation']['messages'][-1]
+                            check('real server answers after automatic service-restart recovery',restored['inference_location']=='jarvis' and '72' in restored['content'])
                     api('/api/jarvis/disconnect',{})
                     check(f'explicit disconnect pauses automatic reconnection {cycle}',api('/api/jarvis/status')['status']=='paused')
                 finally:
@@ -87,7 +120,9 @@ def startup_acceptance(args,root):
                     check(f'clean owned backend shutdown {cycle}',process is not None and process.returncode==0)
                     with socket.socket() as probe:check(f'owned listener closed {cycle}',probe.connect_ex(('127.0.0.1',port))!=0)
         evidence['status']='PASS'
-    finally:(args.output/'evidence.json').write_text(json.dumps(evidence,indent=2))
+    finally:
+        if model_stopped:temporary_control(args,'start')
+        (args.output/'evidence.json').write_text(json.dumps(evidence,indent=2))
     print(json.dumps(evidence,indent=2))
 
 
@@ -100,7 +135,12 @@ def main():
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--daily',type=Path)
     parser.add_argument('--startup',action='store_true',help='exercise automatic private connection and normal backend restarts')
+    parser.add_argument('--temporary-runtime-control',type=Path,help='explicitly authorize this reviewed control script to stop/start only the temporary owned model during startup acceptance')
     args=parser.parse_args()
+    args.output=args.output.resolve()
+    args.token_file=args.token_file.resolve()
+    if args.daily:args.daily=args.daily.resolve()
+    if args.temporary_runtime_control:args.temporary_runtime_control=args.temporary_runtime_control.resolve()
     args.output.mkdir(mode=0o700)
     root=args.daily/'Contents/Resources/runtime' if args.daily else Path(__file__).resolve().parents[1]
     sys.path.insert(0,str(root));sys.dont_write_bytecode=True

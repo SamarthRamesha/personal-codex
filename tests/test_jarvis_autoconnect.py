@@ -16,9 +16,10 @@ class AutoConnectionTests(unittest.TestCase):
     def tearDown(self):self.manager.close()
 
     def test_offline_start_recovers_with_metadata_only(self):
-        with patch.object(jarvis,'catalogue',side_effect=[providers.ProviderTransportError('offline'),['fixture:1b']]) as discover:
+        with patch.object(jarvis,'catalogue',side_effect=[providers.ProviderTransportError('Provider connection failed: ConnectionRefusedError'),['fixture:1b']]) as discover:
             self.manager.refresh_once()
             self.assertEqual(self.manager.snapshot()['status'],'offline');self.register.assert_not_called()
+            self.assertTrue(jarvis.fallback_enabled({'endpoint':ADDRESS}))
             self.manager.refresh_once()
             self.assertEqual(self.manager.snapshot()['status'],'available')
             self.assertEqual(discover.call_count,2);self.register.assert_called_once()
@@ -28,6 +29,7 @@ class AutoConnectionTests(unittest.TestCase):
         self.manager.pause()
         with patch.object(jarvis,'catalogue') as discover:self.manager.refresh_once();discover.assert_not_called()
         self.assertEqual(self.manager.snapshot()['status'],'paused')
+        self.assertFalse(jarvis.fallback_enabled({'endpoint':ADDRESS}))
 
     def test_disconnected_during_discovery_cannot_publish_stale_result(self):
         def discover(*args,**kwargs):
@@ -43,6 +45,12 @@ class AutoConnectionTests(unittest.TestCase):
             manager=jarvis.AutoConnection(load,self.register,self.stop)
             with patch.object(jarvis,'catalogue') as discover:manager.refresh_once();discover.assert_not_called()
             self.assertEqual(manager.snapshot()['status'],status)
+
+    def test_authentication_and_tls_failures_do_not_silently_enable_fallback(self):
+        for message in ('JARVIS discovery failed (HTTP 401)','JARVIS TLS identity verification failed'):
+            with patch.object(jarvis,'catalogue',side_effect=providers.ProviderTransportError(message)):
+                self.manager.refresh_once()
+            self.assertFalse(jarvis.fallback_enabled({'endpoint':ADDRESS}))
 
     def test_manual_fallback_choice_survives_background_refresh(self):
         self.manager.manual(['fixture:1b'],saved=True,auto_fallback=False)

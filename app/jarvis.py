@@ -25,6 +25,7 @@ except ImportError:
 
 KIND = "jarvis"
 _SESSIONS = {}
+_FALLBACK_APPROVALS = {}
 _LOCK = threading.RLock()
 _HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.ts\.net")
 
@@ -152,8 +153,12 @@ def catalogue(address, token, stop_check=None):
         names = [network_policy.model_tag(row["id" if ssh else "name"]) for row in rows if isinstance(row, dict)]
         if len(names) != len(rows) or len(names) != len(set(names)): raise ValueError("Invalid JARVIS model catalogue")
         return names
-    except (OSError, http.client.HTTPException, KeyError, TypeError, json.JSONDecodeError):
-        raise providers.ProviderTransportError("JARVIS unavailable or returned an invalid catalogue; check TLS and authentication") from None
+    except ssl.SSLError:
+        raise providers.ProviderTransportError('JARVIS TLS identity verification failed') from None
+    except (OSError,http.client.HTTPException) as error:
+        raise providers.ProviderTransportError('JARVIS connection failed: '+type(error).__name__) from None
+    except (KeyError,TypeError,json.JSONDecodeError):
+        raise providers.ProviderTransportError('JARVIS returned an invalid model catalogue') from None
     finally:
         guard.close()
         if reply is not None:reply.close()
@@ -165,10 +170,15 @@ def remember(address, token, models, auto_fallback=True):
     with _LOCK:
         value = (token, tuple(models), bool(auto_fallback))
         if _SESSIONS.get(address) != value: _SESSIONS[address] = value
+        _FALLBACK_APPROVALS[address]=bool(auto_fallback)
 
 
 def forget():
-    with _LOCK: _SESSIONS.clear()
+    with _LOCK: _SESSIONS.clear();_FALLBACK_APPROVALS.clear()
+
+
+def authorize_local_fallback(address,enabled):
+    with _LOCK:_FALLBACK_APPROVALS[endpoint(address)]=bool(enabled)
 
 
 def connected(provider):
@@ -177,8 +187,9 @@ def connected(provider):
 
 
 def fallback_enabled(provider):
-    with _LOCK: session = _SESSIONS.get(provider.get('endpoint'))
-    return bool(session and session[2])
+    with _LOCK:
+        session = _SESSIONS.get(provider.get('endpoint'))
+        return bool(_FALLBACK_APPROVALS.get(provider.get('endpoint'),session[2] if session else False))
 
 
 def refresh_catalogue(provider):
@@ -193,7 +204,7 @@ def transport_for(provider):
     address = endpoint(provider.get("endpoint"))
     with _LOCK: session = _SESSIONS.get(address)
     if not session or provider.get("model") not in session[1]:
-        raise providers.ProviderTransportError("Reconnect JARVIS in Settings, or select a Mac model; no request was sent")
+        raise providers.ProviderTransportError("JARVIS connection failed. Reconnect JARVIS in Settings, or select a Mac model; no request was sent")
     ssh = address.startswith('ssh://')
     if ssh:
         adapter = providers.OpenAIStreamTransport(timeout=120,secret_ref='PRIVATE_SESSION',
@@ -248,11 +259,15 @@ class AutoConnection:
             epoch=self.epoch
         def cancelled():
             with self.lock:return self.stop.is_set() or self.paused or epoch!=self.epoch
+        data=None
         try:
             data=self.load()
             with self.lock:data.update(self.override)
             if data.pop('auto_connect',True) is not True:
                 self.update('disabled');return
+            with self.lock:
+                if cancelled():return
+                authorize_local_fallback(data['endpoint'],data.get('auto_fallback',True))
             models=catalogue(data['endpoint'],data['token'],stop_check=cancelled)
             if not models:raise ValueError('No approved models')
             with self.lock:
@@ -260,9 +275,12 @@ class AutoConnection:
                 self.register(data,models);self.update('available',models)
         except FileNotFoundError:
             if not cancelled():self.update('unconfigured',[])
-        except (ValueError,OSError):
+        except (ValueError,OSError) as error:
             with self.lock:
-                if not self.paused and epoch==self.epoch and not self.stop.is_set():self.update('offline')
+                if not self.paused and epoch==self.epoch and not self.stop.is_set():
+                    if data and providers.classify_provider_error(error) not in {'unreachable','timeout'}:
+                        authorize_local_fallback(data['endpoint'],False)
+                    self.update('offline')
 
     def start(self):
         def run():

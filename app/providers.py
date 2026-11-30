@@ -536,6 +536,7 @@ class OpenAIStreamTransport:
 
 
 ERROR_CLASSES = (
+    ("tls", ("sslcertverificationerror", "certificate verify failed", "tls identity verification failed")),
     ("unreachable", ("connection failed", "connectionrefused", "name or service", "remotedisconnected", "connectionreseterror", "brokenpipeerror")),
     ("timeout", ("timed out", "timeout")),
     ("redirect", ("redirect",)),

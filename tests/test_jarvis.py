@@ -111,6 +111,12 @@ class PeerPolicyTests(unittest.TestCase):
         jarvis.forget()
         with self.assertRaisesRegex(ValueError,'Reconnect JARVIS'):jarvis.transport_for(provider)
 
+    def test_offline_start_can_authorize_local_recovery_without_claiming_a_live_server(self):
+        provider={'kind':'jarvis','endpoint':ADDRESS,'model':'fixture:1b'}
+        jarvis.authorize_local_fallback(ADDRESS,True)
+        self.assertTrue(jarvis.fallback_enabled(provider));self.assertFalse(jarvis.connected(provider))
+        with self.assertRaisesRegex(ValueError,'connection failed'):jarvis.transport_for(provider)
+
     def test_refused_ssh_forward_is_unavailable_but_tls_failure_is_not(self):
         self.assertEqual(providers.classify_provider_error('Provider streaming failed: RemoteDisconnected'),'unreachable')
         self.assertNotEqual(providers.classify_provider_error('Provider streaming failed: SSLCertVerificationError'),'unreachable')

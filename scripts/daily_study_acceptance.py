@@ -19,10 +19,11 @@ def main():
     p.add_argument('--daily',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--alternate-model',default='llama3.2:3b',choices=['llama3.2:3b','gemma3:1b'])
     p.add_argument('--live',action='store_true',help='invoke the installed local qwen model on synthetic study data')
+    p.add_argument('--private-hybrid',action='store_true',help='exercise the integrated Daily workstation policy')
     a=p.parse_args();out=a.output.resolve();out.mkdir(mode=0o700)
     runtime=a.daily.resolve(strict=True)/'Contents/Resources/runtime'
     sys.dont_write_bytecode=True;sys.path.insert(0,str(runtime))
-    os.environ.update(PERSONAL_CODEX_DATA=str(out/'state'),PERSONAL_CODEX_INFERENCE_POLICY='offline',
+    os.environ.update(PERSONAL_CODEX_DATA=str(out/'state'),PERSONAL_CODEX_INFERENCE_POLICY='private-hybrid' if a.private_hybrid else 'offline',
         PERSONAL_CODEX_PROJECT_ROOTS=str(out/'state/projects'),PERSONAL_CODEX_OFFLINE_MODEL='qwen3.5:9b',
         PERSONAL_CODEX_INSTALLED_OFFLINE_MODELS='qwen3.5:9b,'+a.alternate_model,PERSONAL_CODEX_OFFLINE_MODELS=a.alternate_model,
         PERSONAL_CODEX_NATIVE_GRANT=secrets.token_urlsafe(32),
