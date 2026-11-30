@@ -1,7 +1,7 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 export type Reply = {status:number;body:string};
 export type Conversation = {id:string;title:string;project_id:string|null;provider_id:string|null;model:string;pinned:boolean;updated_at:number;last_message?:{preview:string}|null};
-export type Message = {id:string;role:string;content:string;status:string;model?:string;error?:string|null;latency_ms?:number;last_seq?:number};
+export type Message = {id:string;role:string;content:string;status:string;model?:string;error?:string|null;latency_ms?:number;last_seq?:number;inference_location?:string;inference_metrics?:string;fallback_from?:string};
 export type Provider = {id:string;kind:string;endpoint:string;model:string;cloud_allowed:boolean;enabled:boolean;health?:{status:string;issues?:string[];inference_location?:string}};
 export type ModelDescriptor = {name:string;digest:string|null;size_bytes:number|null;format:string|null;family:string|null;parameter_size:string|null;quantization:string|null;context_length:number|null;tool_calls:boolean|null;vision:boolean|null;hardware_fit:string;metadata_source:string};
 export type InferenceMetrics = {client_duration_ms:number;first_text_ms:number|null;provider_reported:{input_tokens?:number;output_tokens?:number;generation_ns?:number;tokens_per_second?:number}};

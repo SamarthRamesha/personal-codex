@@ -42,7 +42,7 @@ class DependencyTests(unittest.TestCase):
         self.workspace.mkdir(parents=True)
         self.store.write('INSERT INTO workspaces VALUES (?,?,?,?,?,?)', ('task', 'project', str(self.workspace), 'branch', 'ready', 1))
         self.host = SimpleNamespace(STORE=self.store, DATA=server.DATA, AUTH=security.OwnerAuth('synthetic-owner-token-00000000000000000'),
-            network_policy=SimpleNamespace(offline_only=lambda: True), require_execution=lambda: None,
+            network_policy=SimpleNamespace(workstation_mode=lambda: True), require_execution=lambda: None,
             project_agent=SimpleNamespace(running=lambda task: False), safe_workspace_path=lambda row: Path(row['path']),
             uid=server.uid, now=server.now, STOPPING=threading.Event(), redacted=server.redacted,
             child_limits=server.child_limits, terminate_process_group=server.terminate_process_group)
@@ -111,7 +111,7 @@ class DependencyTests(unittest.TestCase):
         self.assertTrue(entry['resolved'].startswith('https:'))
 
     def test_server_profile_cannot_install(self):
-        self.host.network_policy.offline_only = lambda: False
+        self.host.network_policy.workstation_mode = lambda: False
         with self.assertRaisesRegex(ValueError, 'local offline'):
             self.installer.propose('task')
 

@@ -11,7 +11,8 @@ export function usableProviders(providers: Provider[]): Provider[] {
   return providers.filter(provider => provider.enabled && !provider.cloud_allowed && provider.kind !== 'respan-gateway');
 }
 
-export function providerForModel(providers: Provider[], model: string): Provider | undefined {
+export function providerForModel(providers: Provider[], model: string, current?: Provider): Provider | undefined {
   if (!model) return undefined;
-  return usableProviders(providers).find(provider => provider.model === model);
+  const choices=usableProviders(providers).filter(provider => provider.model === model);
+  return choices.find(provider=>provider.kind===current?.kind && provider.endpoint===current?.endpoint)||choices[0];
 }

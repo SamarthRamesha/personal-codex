@@ -334,7 +334,7 @@ def main():
         with (session / "backend.log").open("xb") as log:
             backend = subprocess.Popen(
                 [sys.executable, "-B", "-u", str(ROOT / "app/server.py")], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
-                env={**env, "PERSONAL_CODEX_INFERENCE_POLICY": "offline", "PERSONAL_CODEX_HOST": "127.0.0.1",
+                env={**env, "PERSONAL_CODEX_INFERENCE_POLICY": "private-hybrid" if os.getenv('PERSONAL_CODEX_ENABLE_JARVIS') == '1' else "offline", "PERSONAL_CODEX_HOST": "127.0.0.1",
                      "PERSONAL_CODEX_PORT": str(args.backend_port), "PERSONAL_CODEX_DATA": str(data), "PERSONAL_CODEX_TOKEN_FILE": str(token),
                      "PERSONAL_CODEX_PROJECT_ROOTS": str(projects), "PERSONAL_CODEX_OFFLINE_MODEL": model,
                      "PERSONAL_CODEX_INSTALLED_OFFLINE_MODELS": ",".join(inventory),

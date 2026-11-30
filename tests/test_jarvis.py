@@ -1,0 +1,270 @@
+"""SIMULATED private-peer acceptance. No JARVIS machine, model downloads or credentials.
+
+Exercises actual HTTP streams, persistence and outage recovery on disposable
+loopback servers. TLS/address-policy tests isolate only the network boundary.
+"""
+import http.client
+import json
+import os
+import socket
+import subprocess
+import sys
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from unittest.mock import Mock, patch
+
+from app import conversations, jarvis, jarvis_service, network_policy, providers, runtime, security
+import app.server as server
+import tests.test_conversations as fixtures
+
+TOKEN = "synthetic-inference-token-" + "x" * 40
+ADDRESS = "https://jarvis.fixture.ts.net"
+
+
+class PeerPolicyTests(unittest.TestCase):
+    def tearDown(self): jarvis.forget()
+
+    def test_only_plain_private_https_origin_is_accepted(self):
+        self.assertEqual(jarvis.endpoint(ADDRESS + '/'), ADDRESS)
+        for value in ('http://jarvis.fixture.ts.net', 'https://example.com', ADDRESS+':443', ADDRESS+'/api',
+                      ADDRESS+'?token=secret', 'https://user:secret@jarvis.fixture.ts.net', ADDRESS+'#x', None):
+            with self.subTest(value=value), self.assertRaises(ValueError): jarvis.endpoint(value)
+
+    def test_ssh_requires_existing_nonroot_user_and_tailnet_ip(self):
+        self.assertEqual(jarvis.endpoint('ssh://samarthramesha@100.117.60.12'),'ssh://samarthramesha@100.117.60.12')
+        for value in ('ssh://root@100.117.60.12','ssh://user@127.0.0.1','ssh://user@8.8.8.8',
+                      'ssh://user:secret@100.117.60.12','ssh://user@100.117.60.12/run','ssh://user@100.117.60.12:22'):
+            with self.subTest(value=value),self.assertRaises(ValueError):jarvis.endpoint(value)
+
+    def test_ssh_uses_strict_host_verification_stdio_and_no_remote_command(self):
+        process=Mock();process.poll.return_value=0
+        with patch.object(jarvis.subprocess,'Popen',return_value=process) as launch:
+            pipe=jarvis.SSHPipe('ssh://user@100.117.60.12',5);pipe.close()
+        args=launch.call_args.args[0]
+        self.assertIn('-oStrictHostKeyChecking=yes',args);self.assertIn('-oBatchMode=yes',args)
+        self.assertIn('-oForwardAgent=no',args)
+        self.assertEqual(args[-3:],['-W','127.0.0.1:8792','user@100.117.60.12'])
+        self.assertNotIn('shell',launch.call_args.kwargs)
+
+    def test_ssh_close_framed_response_remains_readable_until_body_finishes(self):
+        # A real pipe reproduces HTTPConnection closing its socket before the
+        # caller consumes a Connection: close body; no SSH/network is involved.
+        child=subprocess.Popen([sys.executable,'-c',
+            "import sys;sys.stdout.buffer.write(b'HTTP/1.0 200 OK\\r\\nContent-Length: 2\\r\\n\\r\\nok');sys.stdout.flush();sys.stdin.buffer.read()"],
+            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+        try:
+            with patch.object(jarvis.subprocess,'Popen',return_value=child):
+                conn=jarvis.SSHConnection('ssh://user@100.117.60.12',3)
+                conn.request('GET','/v1/models')
+                response=conn.getresponse()
+                self.assertTrue(response.will_close)
+                self.assertEqual(response.read(100),b'ok')
+                response.close();conn.close()
+            self.assertIsNotNone(child.poll())
+        finally:
+            if child.poll() is None:child.kill();child.wait()
+
+    def test_addresses_must_be_in_tailscale_ranges(self):
+        for value in ('100.117.60.12','fd7a:115c:a1e0::1234'): self.assertTrue(jarvis.tailnet_address(value))
+        for value in ('127.0.0.1','192.168.1.2','8.8.8.8','100.128.1.2','::1','fd00::1'):
+            self.assertFalse(jarvis.tailnet_address(value))
+
+    def test_public_dns_is_refused_before_any_connection(self):
+        with patch.object(socket,'getaddrinfo',return_value=[(2,1,6,'',('8.8.8.8',443))]), \
+                patch.object(socket,'create_connection') as connect:
+            with self.assertRaises(providers.ProviderTransportError): jarvis.PrivateConnection('jarvis.fixture.ts.net').connect()
+            connect.assert_not_called()
+
+    def test_checked_ip_is_pinned_but_tls_uses_original_hostname(self):
+        raw=Mock(); context=Mock(); context.wrap_socket.return_value=Mock()
+        conn=jarvis.PrivateConnection('jarvis.fixture.ts.net',timeout=5)
+        conn._context=context
+        with patch.object(socket,'getaddrinfo',return_value=[(2,1,6,'',('100.117.60.12',443))]), \
+                patch.object(socket,'create_connection',return_value=raw) as connect:
+            conn.connect()
+        connect.assert_called_once_with(('100.117.60.12',443),5)
+        context.wrap_socket.assert_called_once_with(raw,server_hostname='jarvis.fixture.ts.net')
+
+    def test_tls_failure_closes_socket_without_fallback(self):
+        raw=Mock(); conn=jarvis.PrivateConnection('jarvis.fixture.ts.net'); conn._context=Mock()
+        conn._context.wrap_socket.side_effect=OSError('synthetic certificate failure')
+        with patch.object(socket,'getaddrinfo',return_value=[(2,1,6,'',('100.117.60.12',443))]), \
+                patch.object(socket,'create_connection',return_value=raw):
+            with self.assertRaises(OSError):conn.connect()
+        raw.close.assert_called_once()
+
+    def test_strict_offline_stays_offline_hybrid_is_explicit(self):
+        provider={'kind':'jarvis','endpoint':ADDRESS,'model':'fixture:1b'}
+        with patch.dict(os.environ,{'PERSONAL_CODEX_INFERENCE_POLICY':'offline'}):
+            self.assertFalse(network_policy.provider_allowed(provider))
+        with patch.dict(os.environ,{'PERSONAL_CODEX_INFERENCE_POLICY':'private-hybrid'}):
+            self.assertTrue(network_policy.provider_allowed(provider))
+            self.assertFalse(network_policy.provider_allowed({**provider,'endpoint':'https://example.com'}))
+            self.assertFalse(network_policy.provider_allowed({**provider,'cloud_allowed':True}))
+
+    def test_restart_or_disconnect_requires_new_credential(self):
+        provider={'kind':'jarvis','endpoint':ADDRESS,'model':'fixture:1b'}
+        jarvis.remember(ADDRESS,TOKEN,['fixture:1b'])
+        self.assertTrue(callable(jarvis.transport_for(provider)))
+        jarvis.forget()
+        with self.assertRaisesRegex(ValueError,'Reconnect JARVIS'):jarvis.transport_for(provider)
+
+    def test_refresh_keeps_active_session_but_disconnect_revokes_it(self):
+        provider={'kind':'jarvis','endpoint':ADDRESS,'model':'fixture:1b'}
+        jarvis.remember(ADDRESS,TOKEN,['fixture:1b'])
+        observed=[]
+        def adapter(request):
+            jarvis.remember(ADDRESS,TOKEN,['fixture:1b'])
+            observed.append(request['stop_check']())
+            jarvis.forget()
+            observed.append(request['stop_check']())
+            return {'text':'synthetic'}
+        with patch.object(providers,'OllamaStreamTransport',return_value=adapter):
+            jarvis.transport_for(provider)({'prompt':'synthetic'})
+        self.assertEqual(observed,[False,True])
+
+
+class PeerHttpTests(unittest.TestCase):
+    def setUp(self):
+        self.calls=[]
+        def adapter(request):
+            self.calls.append(request)
+            request['on_text']('Synthetic ');request['on_text']('server answer')
+            return {'text':'Synthetic server answer','metrics':{'provider_reported':{'output_tokens':4,'generation_ns':1000000000}}}
+        self.http=runtime.ControlServer(('127.0.0.1',0),jarvis_service.handler(
+            security.OwnerAuth(TOKEN),['fixture:1b'],adapter=adapter,discover=lambda:['fixture:1b','unapproved:9b']),max_clients=4)
+        self.thread=threading.Thread(target=self.http.serve_forever,daemon=True);self.thread.start()
+        self.connection_patch=patch.object(jarvis,'connection',lambda host,port,timeout:http.client.HTTPConnection('127.0.0.1',self.http.server_port,timeout=timeout))
+        self.connection_patch.start()
+        self.env=patch.dict(os.environ,{'PERSONAL_CODEX_INFERENCE_POLICY':'private-hybrid'});self.env.start()
+
+    def tearDown(self):
+        jarvis.forget();self.env.stop();self.connection_patch.stop()
+        self.http.shutdown();self.http.server_close();self.thread.join()
+
+    def request(self,path,payload=None,token=TOKEN):
+        headers={'Content-Type':'application/json','Authorization':'Bearer '+token}
+        request=urllib.request.Request(f'http://127.0.0.1:{self.http.server_port}'+path,
+            data=json.dumps(payload).encode() if payload is not None else None,headers=headers)
+        return urllib.request.urlopen(request,timeout=3)
+
+    def test_catalogue_is_authenticated_and_only_lists_approved_installed_models(self):
+        self.assertEqual(jarvis.catalogue(ADDRESS,TOKEN),['fixture:1b'])
+        with self.assertRaises(ValueError):jarvis.catalogue(ADDRESS,'wrong-token-'+'x'*40)
+        self.assertEqual(self.calls,[])
+
+    def test_arbitrary_admin_paths_are_absent(self):
+        for path in ('/api/pull','/api/delete','/api/tags?secret=x','/api/exec'):
+            with self.subTest(path=path),self.assertRaises(urllib.error.HTTPError) as error:self.request(path,{})
+            self.assertEqual(error.exception.code,404)
+        self.assertEqual(self.calls,[])
+
+    def test_unapproved_model_and_extra_options_are_rejected_before_inference(self):
+        payload={'model':'fixture:1b','messages':[{'role':'user','content':'Synthetic question'}],'stream':True}
+        for change in ({'model':'unapproved:9b'},{'stream':False},{'options':{'path':'/DATA'}},{'tools':['shell']}):
+            with self.subTest(change=change),self.assertRaises(urllib.error.HTTPError) as error:self.request('/api/chat',{**payload,**change})
+            self.assertEqual(error.exception.code,400)
+        self.assertEqual(self.calls,[])
+
+    def test_real_http_stream_and_provider_measurements(self):
+        jarvis.remember(ADDRESS,TOKEN,['fixture:1b']);pieces=[]
+        provider={'kind':'jarvis','endpoint':ADDRESS,'model':'fixture:1b'}
+        result=jarvis.transport_for(provider)({**provider,'prompt':'Synthetic question','on_text':pieces.append})
+        self.assertEqual(''.join(pieces),'Synthetic server answer')
+        self.assertEqual(result['metrics']['provider_reported']['output_tokens'],4)
+        self.assertIsNotNone(result['metrics']['first_text_ms'])
+        self.assertTrue(self.calls[0]['bounded_options'])
+
+    def test_authenticated_app_connect_saves_no_credential_and_disconnect_keeps_models(self):
+        # Exercise the real backend registration path with an authenticated disposable Store.
+        fixture=fixtures.ConversationStoreTests();fixture.setUp()
+        old_auth=server.AUTH;server.AUTH=security.OwnerAuth('synthetic-owner-'+'y'*40)
+        control=runtime.ControlServer(('127.0.0.1',0),server.App)
+        thread=threading.Thread(target=control.serve_forever,daemon=True);thread.start()
+        def post(path,data,authenticated=True):
+            req=urllib.request.Request(f'http://127.0.0.1:{control.server_port}'+path,data=json.dumps(data).encode(),
+                headers={'Content-Type':'application/json',**({'Authorization':'Bearer synthetic-owner-'+'y'*40} if authenticated else {})})
+            with urllib.request.urlopen(req) as reply:return json.load(reply)
+        try:
+            payload={'endpoint':ADDRESS,'token':TOKEN,'confirm':True}
+            with self.assertRaises(urllib.error.HTTPError) as error:post('/api/jarvis/connect',payload,False)
+            self.assertEqual(error.exception.code,401)
+            result=post('/api/jarvis/connect',payload)
+            self.assertEqual(result['models'],['fixture:1b'])
+            rows=server.STORE.rows('SELECT * FROM providers')
+            self.assertNotIn(TOKEN,json.dumps(rows))
+            self.assertNotIn(TOKEN,json.dumps(result))
+            self.assertTrue(any(row['kind']=='jarvis' for row in rows))
+            private=server.DATA/'jarvis-connection.json'
+            private.write_text(json.dumps(payload));private.chmod(0o600)
+            self.assertTrue(post('/api/jarvis/connect-saved',{'confirm':True})['connected'])
+            private.chmod(0o644)
+            with self.assertRaises(urllib.error.HTTPError) as rejected:post('/api/jarvis/connect-saved',{'confirm':True})
+            self.assertEqual(rejected.exception.code,409)
+            post('/api/jarvis/disconnect',{})
+            self.assertEqual(rows,server.STORE.rows('SELECT * FROM providers'))
+        finally:
+            control.shutdown();control.server_close();thread.join();server.AUTH=old_auth;fixture.tearDown()
+
+    def test_conversation_survives_peer_outage_and_explicit_local_retry(self):
+        fixture=fixtures.ConversationStoreTests();fixture.setUp()
+        conversations.TRANSPORT=None
+        try:
+            store=fixture.store
+            store.write('INSERT INTO providers (id,kind,endpoint,model,secret_ref,created_at) VALUES (?,?,?,?,?,?)',
+                        ('peer','jarvis',ADDRESS,'fixture:1b','',server.now()))
+            row=conversations.create_conversation(store,provider_id='peer',model='fixture:1b')
+            peer=store.one('SELECT * FROM providers WHERE id=?',('peer',))
+            jarvis.remember(ADDRESS,TOKEN,['fixture:1b'])
+            first=conversations.start_turn(store,row,'Synthetic question',provider=peer)
+            first_row=conversations.wait_for_message(store,first['assistant_message_id'])
+            self.assertEqual((first_row['status'],first_row['inference_location']),('complete','jarvis'))
+            jarvis.forget()
+            failed=conversations.start_turn(store,row,'Second synthetic question',provider=peer)
+            failed_row=conversations.wait_for_message(store,failed['assistant_message_id'])
+            self.assertEqual(failed_row['status'],'error');self.assertEqual(len(self.calls),1)
+            # No implicit replay on a different model or after a partial response.
+            self.assertIn('Reconnect JARVIS',failed_row['error'])
+            local={**store.one('SELECT * FROM providers WHERE id=?',(fixture.provider_id,)),
+                   'model':network_policy.offline_models()[0]}
+            conversations.TRANSPORT=fixtures.streaming_transport(('Synthetic local recovery',))
+            retry=conversations.start_turn(store,row,'',provider=local,regenerate=True)
+            recovered=conversations.wait_for_message(store,retry['assistant_message_id'])
+            self.assertEqual((recovered['status'],recovered['inference_location']),('complete','mac-local'))
+            self.assertTrue(conversations.drain())
+            store.close();fixture.store=server.STORE=server.Store()
+            saved=conversations.conversation_detail(fixture.store,row['id'])['messages']
+            self.assertEqual([m['inference_location'] for m in saved if m['role']=='assistant'],['jarvis','jarvis','mac-local'])
+            self.assertNotIn(TOKEN,json.dumps(saved))
+        finally: fixture.tearDown()
+
+    def test_automatic_fallback_is_attributed_and_never_combines_partial_answers(self):
+        fixture=fixtures.ConversationStoreTests();fixture.setUp()
+        try:
+            store=fixture.store;local_model=network_policy.offline_models()[0]
+            store.write('UPDATE providers SET model=? WHERE id=?',(local_model,fixture.provider_id))
+            store.write('INSERT INTO providers (id,kind,endpoint,model,secret_ref,created_at) VALUES (?,?,?,?,?,?)',
+                        ('peer','jarvis',ADDRESS,'fixture:1b','',server.now()))
+            peer=store.one('SELECT * FROM providers WHERE id=?',('peer',))
+            for partial,enabled in ((False,True),(True,True),(False,False)):
+                jarvis.remember(ADDRESS,TOKEN,['fixture:1b'],enabled);calls=[]
+                def adapter(request):
+                    calls.append(request['kind'])
+                    if request['kind']=='jarvis':
+                        if partial:request['on_text']('partial remote answer')
+                        raise providers.ProviderTransportError('Provider connection failed: ConnectionRefusedError')
+                    request['on_text']('Local fallback answer')
+                    return {'text':'Local fallback answer'}
+                conversations.TRANSPORT=adapter
+                row=conversations.create_conversation(store,provider_id='peer')
+                turn=conversations.start_turn(store,row,'Synthetic question',provider=peer)
+                result=conversations.wait_for_message(store,turn['assistant_message_id'])
+                if not partial and enabled:
+                    self.assertEqual((result['status'],result['inference_location'],result['fallback_from']),('complete','mac-local','jarvis'))
+                    self.assertEqual(result['model'],local_model);self.assertEqual(calls,['jarvis','ollama'])
+                else:
+                    self.assertEqual(result['status'],'error');self.assertEqual(calls,['jarvis'])
+                self.assertTrue(conversations.drain())
+        finally:fixture.tearDown()

@@ -117,7 +117,7 @@ class Installer:
 
     def workspace(self, task_id):
         h = self.host
-        if not h.network_policy.offline_only() or not h.AUTH.enabled:
+        if not h.network_policy.workstation_mode() or not h.AUTH.enabled:
             raise ValueError('Dependency installation requires authenticated local offline mode')
         h.require_execution()
         if h.project_agent.running(task_id) or h.STORE.one("SELECT id FROM rounds WHERE task_id=? AND status='executing'", (task_id,)):

@@ -10,11 +10,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 try:
-    import context, conversations, environment, gateway, providers, tools, security, maintenance, inference, runtime, network_policy, native_projects, local_runner, project_agent, attachments, project_review, full_task, task_backend, documents, dependencies, previews  # script execution puts app/ on sys.path
+    import context, conversations, environment, gateway, providers, tools, security, maintenance, inference, runtime, network_policy, native_projects, local_runner, project_agent, attachments, project_review, full_task, task_backend, documents, dependencies, previews, jarvis  # script execution puts app/ on sys.path
     from providers import ProviderTransportError
     from providers import openai_transport, OllamaTransport, transport_for  # noqa: F401 (re-exported for tests)
 except ImportError:  # imported as app.server
-    from app import context, conversations, environment, gateway, providers, tools, security, maintenance, inference, runtime, network_policy, native_projects, local_runner, project_agent, attachments, project_review, full_task, task_backend, documents, dependencies, previews
+    from app import context, conversations, environment, gateway, providers, tools, security, maintenance, inference, runtime, network_policy, native_projects, local_runner, project_agent, attachments, project_review, full_task, task_backend, documents, dependencies, previews, jarvis
     from app.providers import ProviderTransportError
     from app.providers import openai_transport, OllamaTransport, transport_for  # noqa: F401
 
@@ -81,6 +81,7 @@ SCHEMA += inference.SCHEMA + project_agent.SCHEMA + attachments.SCHEMA + full_ta
 MIGRATIONS = {
     "approvals": {"expires_at": "INTEGER"},
     "providers": {"last_latency_ms": "INTEGER", "last_checked_at": "INTEGER"},
+    "messages": {"inference_location": "TEXT", "inference_metrics": "TEXT", "fallback_from": "TEXT"},
     "memory": {"source_task_id": "TEXT", "source_round_id": "TEXT", "evidence": "TEXT", "digest": "TEXT"},
 }
 
@@ -279,7 +280,7 @@ def safe_project_path(value: str) -> Path:
     if roots:
         permitted=[Path(root).expanduser().resolve() for root in roots.split(os.pathsep) if root]
         if not any(p == root or root in p.parents for root in permitted):
-            if not network_policy.offline_only() or not native_projects.authorized(STORE, p):
+            if not network_policy.workstation_mode() or not native_projects.authorized(STORE, p):
                 raise ValueError("Project is outside configured repository roots")
     if not p.exists() or not p.is_dir(): raise ValueError("Project path must be an existing directory")
     return p
@@ -492,11 +493,12 @@ def provider_health(provider: dict) -> dict:
         if not catalog['online']:issues.append('Mac inference worker is offline')
         elif provider.get('model') not in catalog['models']:issues.append('model not reported installed by Mac worker')
     if not provider.get("enabled"): issues.append("provider is disabled")
+    if provider.get('kind') == jarvis.KIND and not jarvis.connected(provider): issues.append('Reconnect JARVIS in Settings; credential is held only in memory')
     return {"id": provider["id"], "kind": provider["kind"], "model": provider.get("model"), "endpoint": provider.get("endpoint"),
             "cloud_allowed": bool(provider.get("cloud_allowed")), "last_latency_ms": provider.get("last_latency_ms"),
             "last_checked_at": provider.get("last_checked_at"), "last_invocation_at": last["created_at"] if last else None,
             "status": "ready" if not issues else "needs-attention", "issues": issues,
-            "inference_location":"mac-local" if provider.get('kind')==inference.KIND else "external" if provider.get('cloud_allowed') else "backend-loopback",
+            "inference_location":jarvis.location(provider),
             "discovery": "run scripts/live_provider_check.py --discover-models for an explicit, local-only model list"}
 
 def review_autonomous_changes(task_id):
@@ -517,10 +519,10 @@ def review_autonomous_changes(task_id):
 
 def configured_providers():
     rows = STORE.rows("SELECT * FROM providers ORDER BY created_at DESC")
-    if network_policy.offline_only():
+    if network_policy.workstation_mode():
         selection = network_policy.offline_models()
         rows = sorted((row for row in rows if network_policy.provider_allowed(row)),
-                      key=lambda row: selection.index(row["model"]))
+                      key=lambda row: selection.index(row["model"]) if row["model"] in selection and row['kind']=='ollama' else len(selection))
     return [{key: value for key, value in row.items() if key != "secret_ref"} for row in rows]
 
 
@@ -987,7 +989,7 @@ def create_task_workspace(task_id: str, project_path: str) -> dict:
     if not (root / ".git").exists(): raise ValueError("A Git repository is required for isolated execution")
     if target.exists(): raise ValueError("Task workspace already exists")
     branch = f"personal-codex/task-{task_id[:8]}"
-    if network_policy.offline_only() and os.getenv("PERSONAL_CODEX_NATIVE_GRANT"):
+    if network_policy.workstation_mode() and os.getenv("PERSONAL_CODEX_NATIVE_GRANT"):
         local_runner.create_worktree(root, target, branch)
     else:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -1154,7 +1156,7 @@ def execute_in_workspace(path: str, command: str, timeout=120, stop_check=None, 
     started = time.monotonic()
     process = None
     scratch_folder = None
-    contained = contained or bool(network_policy.offline_only() and os.getenv("PERSONAL_CODEX_NATIVE_GRANT"))
+    contained = contained or bool(network_policy.workstation_mode() and os.getenv("PERSONAL_CODEX_NATIVE_GRANT"))
     try:
         with output_path.open("ab") as output_file:
             launch = argv
@@ -1360,7 +1362,7 @@ class App(SimpleHTTPRequestHandler):
                                               "mac_worker":WORKER_AUTH.enabled,"trusted_proxy":bool(os.getenv("PERSONAL_CODEX_PUBLIC_ORIGIN"))},
                               "inference":"explicit-provider-only","inference_policy":network_policy.inference_policy(),"cloud_fallback":False})
         attachment_route = re.fullmatch(r"/api/projects/([a-f0-9-]{36})/attachments", route)
-        if attachment_route and network_policy.offline_only() and AUTH.enabled:
+        if attachment_route and network_policy.workstation_mode() and AUTH.enabled:
             project = STORE.one("SELECT path FROM projects WHERE id=?", (attachment_route[1],))
             if not project:
                 return self.json({"error": "Project not found"}, 404)
@@ -1368,25 +1370,25 @@ class App(SimpleHTTPRequestHandler):
             return self.json(STORE.rows("SELECT id, name, mechanism, excerpt FROM project_attachments "
                                         "WHERE project_id=? ORDER BY created_at DESC, rowid DESC LIMIT 12", (attachment_route[1],)))
         chat_attachments = re.fullmatch(r"/api/conversations/([a-f0-9-]{36})/attachments", route)
-        if chat_attachments and network_policy.offline_only() and AUTH.enabled:
+        if chat_attachments and network_policy.workstation_mode() and AUTH.enabled:
             return self.json(STORE.rows(
                 "SELECT a.id, a.name, a.mechanism, a.excerpt FROM conversation_attachments a "
                 "JOIN conversations c ON c.id=a.conversation_id WHERE c.id=? AND c.deleted_at IS NULL "
                 "ORDER BY a.created_at DESC, a.rowid DESC LIMIT 24", (chat_attachments[1],)))
         if route == "/api/projects": return self.json(STORE.rows("SELECT * FROM projects ORDER BY created_at DESC"))
         review_route = re.fullmatch(r"/api/tasks/([a-f0-9-]{36})/autonomous/changes", route)
-        if review_route and network_policy.offline_only() and AUTH.enabled:
+        if review_route and network_policy.workstation_mode() and AUTH.enabled:
             _, review, _ = review_autonomous_changes(review_route[1])
             return self.json(review)
         file_route = re.fullmatch(r"/api/tasks/([a-f0-9-]{36})/autonomous/file", route)
-        if file_route and network_policy.offline_only() and AUTH.enabled:
+        if file_route and network_policy.workstation_mode() and AUTH.enabled:
             workspace = STORE.one("SELECT * FROM workspaces WHERE task_id=? AND status='ready'", (file_route[1],))
             if not workspace:
                 return self.json({"error": "No task workspace is available"}, 404)
             relative = parse_qs(urlparse(self.path).query).get("path", [""])[0]
             return self.json(tools.read_file(safe_workspace_path(workspace), relative, tools.MAX_READ_BYTES))
         open_route = re.fullmatch(r"/api/tasks/([a-f0-9-]{36})/full-destination", route)
-        if open_route and network_policy.offline_only() and AUTH.enabled:
+        if open_route and network_policy.workstation_mode() and AUTH.enabled:
             task = STORE.one("SELECT project_id FROM tasks WHERE id=?", (open_route[1],))
             if not task or not full_task.fetch(STORE, open_route[1]):
                 return self.json({"error": "Full task not found"}, 404)
@@ -1439,6 +1441,11 @@ class App(SimpleHTTPRequestHandler):
             pid=route.split("/")[3]; provider=STORE.one("SELECT * FROM providers WHERE id=?",(pid,))
             if not provider: return self.json({"error":"provider not found"},404)
             network_policy.require_provider(provider)
+            if provider['kind'] == jarvis.KIND:
+                try: models=jarvis.refresh_catalogue(provider)
+                except ValueError:
+                    return self.json({'error':'JARVIS unavailable; reconnect in Settings or select a Mac provider','models':[],'live':False},502)
+                return self.json({'provider_id':pid,'models':models,'live':True,'location':'jarvis'})
             if provider["kind"] == inference.KIND:
                 catalog=inference.Broker(STORE).catalog()
                 return self.json({"provider_id":pid,"models":catalog['models'],"live":catalog['online'],"location":"mac-local"})
@@ -1451,11 +1458,11 @@ class App(SimpleHTTPRequestHandler):
             except providers.ProviderTransportError as error:
                 return self.json({"provider_id":pid,"models":[],"live":False,"failure_class":providers.classify_provider_error(error),
                                   "error":providers.redact_provider_text(str(error))},502)
-            if network_policy.offline_only():
+            if network_policy.workstation_mode():
                 models = [model for model in network_policy.offline_models() if model in models]
                 catalog = [entry for entry in catalog if entry["name"] in models]
             return self.json({"provider_id":pid,"models":models,"catalog":catalog,"live":True,
-                              "selection_policy":"explicit-only","configured_context_length":8192 if network_policy.offline_only() else None})
+                              "selection_policy":"explicit-only","configured_context_length":8192 if network_policy.workstation_mode() else None})
         if route.startswith("/api/conversations/"):
             parts=route.split("/")
             if len(parts)==4:
@@ -1687,6 +1694,40 @@ class App(SimpleHTTPRequestHandler):
     def do_POST(self):
         try:
             route=self.route(); data=self.body()
+            if route in {'/api/jarvis/connect','/api/jarvis/connect-saved','/api/jarvis/disconnect'}:
+                if not (network_policy.inference_policy() == 'private-hybrid' and AUTH.enabled
+                        and self.client_address[0] == '127.0.0.1'):
+                    return self.json({'error':'JARVIS setup requires the authenticated local Daily workstation'},403)
+                if route.endswith('/disconnect'):
+                    if data: raise ValueError('Disconnect accepts no fields')
+                    jarvis.forget()
+                    return self.json({'disconnected':True,'local_models_preserved':True})
+                if route.endswith('/connect-saved'):
+                    if data != {'confirm':True}: raise ValueError('Confirm the saved private connection')
+                    try:
+                        fd=os.open(DATA/'jarvis-connection.json',os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+                        with os.fdopen(fd) as source:
+                            info=os.fstat(source.fileno())
+                            if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077 or info.st_size>2048:
+                                raise ValueError('Invalid private connection file')
+                            data=json.load(source,object_pairs_hook=security.unique_json_object)
+                            if not isinstance(data,dict): raise ValueError('Invalid private connection file')
+                    except (OSError,ValueError):
+                        return self.json({'error':'No valid saved private JARVIS connection is available'},409)
+                if (set(data)-{'endpoint','token','confirm','auto_fallback'} or not {'endpoint','token','confirm'}.issubset(data)
+                        or data['confirm'] is not True or not isinstance(data.get('auto_fallback',True),bool)):
+                    raise ValueError('Confirm sending selected conversations to this private computer')
+                address=jarvis.endpoint(data['endpoint'])
+                try: models=jarvis.catalogue(address,data['token'])
+                except ValueError:
+                    return self.json({'error':'JARVIS connection failed; verify its HTTPS service and inference credential'},502)
+                if not models: return self.json({'error':'JARVIS has no approved installed models'},409)
+                jarvis.remember(address,data['token'],models,data.get('auto_fallback',True))
+                for model in models:
+                    pid='jarvis-'+hashlib.sha256((address+'|'+model).encode()).hexdigest()[:24]
+                    STORE.write('INSERT OR IGNORE INTO providers (id,kind,endpoint,model,secret_ref,cloud_allowed,enabled,created_at) VALUES (?,?,?,?,?,0,1,?)',
+                                (pid,jarvis.KIND,address,model,'',now()))
+                return self.json({'connected':True,'location':'jarvis','models':models,'credential_storage':'owner-controlled private file' if route.endswith('/connect-saved') else 'memory only'})
             preview = re.fullmatch(r"/api/tasks/([a-f0-9-]{36})/preview/(propose|execute|stop)", route)
             if preview:
                 tid, operation = preview.groups()
@@ -1741,7 +1782,7 @@ class App(SimpleHTTPRequestHandler):
                 except LookupError as error: return self.json({"error": str(error)}, 404)
                 return self.json(run, 202)
             publish_route = re.fullmatch(r"/api/tasks/([a-f0-9-]{36})/autonomous/apply", route)
-            if publish_route and network_policy.offline_only() and AUTH.enabled:
+            if publish_route and network_policy.workstation_mode() and AUTH.enabled:
                 require_execution()
                 if set(data) != {"digest", "confirm"} or data["confirm"] is not True:
                     raise ValueError("Authorize the exact reviewed file changes")
@@ -1755,7 +1796,7 @@ class App(SimpleHTTPRequestHandler):
                 return self.json({"path": str(source), "files": count})
             agent_route = re.fullmatch(r"/api/tasks/([a-f0-9-]{36})/autonomous/(start|stop)", route)
             if agent_route:
-                if not network_policy.offline_only() or not AUTH.enabled:
+                if not network_policy.workstation_mode() or not AUTH.enabled:
                     return self.json({"error": "The autonomous runner requires authenticated offline mode"}, 403)
                 require_execution()
                 task_id, operation = agent_route.groups()
@@ -1929,7 +1970,7 @@ class App(SimpleHTTPRequestHandler):
                 task_event(tid,"security","info","File changes still require an approved workspace and an approved round.")
                 return self.json({"id":tid,"status":"planned","plan":plan,"conversation_id":cid,"approval_required":True},201)
             if route == "/api/native/attachments":
-                if not (network_policy.offline_only() and AUTH.enabled and self.client_address[0] == "127.0.0.1"
+                if not (network_policy.workstation_mode() and AUTH.enabled and self.client_address[0] == "127.0.0.1"
                         and len(self.headers.get_all("X-Personal-Codex-Native", [])) == 1
                         and native_projects.allowed(self.headers.get("X-Personal-Codex-Native"))):
                     return self.json({"error": "An authenticated native file selection is required"}, 403)
@@ -1960,7 +2001,7 @@ class App(SimpleHTTPRequestHandler):
                                 (item["id"], scope_id, name, mechanism, excerpt, now()))
                 return self.json(item, 201)
             if route == "/api/native/projects":
-                if not (network_policy.offline_only() and AUTH.enabled and
+                if not (network_policy.workstation_mode() and AUTH.enabled and
                         self.client_address[0] == "127.0.0.1" and
                         len(self.headers.get_all("X-Personal-Codex-Native", [])) == 1 and
                         native_projects.allowed(self.headers.get("X-Personal-Codex-Native"))):
@@ -2440,7 +2481,7 @@ class App(SimpleHTTPRequestHandler):
             self.send_response(200); self.send_header("Set-Cookie",f"{security.COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
             self.security_headers(api=True); self.end_headers(); self.wfile.write(b'{"authenticated":false}'); return
         attachment = re.fullmatch(r"/api/conversations/([a-f0-9-]{36})/attachments/([a-f0-9-]{36})", route)
-        if attachment and network_policy.offline_only() and AUTH.enabled:
+        if attachment and network_policy.workstation_mode() and AUTH.enabled:
             with STORE.lock, STORE.conn:
                 removed = STORE.conn.execute(
                     "DELETE FROM conversation_attachments WHERE conversation_id=? AND id=? "
@@ -2496,7 +2537,7 @@ def main():
     if cert:
         tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.minimum_version=ssl.TLSVersion.TLSv1_2;tls.load_cert_chain(cert,key)
     network_policy.configure(host,mode,production=bool(origin))
-    offline = network_policy.offline_only()
+    offline = network_policy.workstation_mode()
     if offline:
         if not AUTH.enabled or WORKER_AUTH.enabled or tls or origin:
             raise ValueError("Offline mode requires owner authentication and direct HTTP loopback without a worker")

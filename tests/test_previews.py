@@ -26,7 +26,7 @@ class PreviewTests(unittest.TestCase):
         self.workspace=server.DATA/'workspaces/fixture';self.workspace.mkdir(parents=True)
         self.store.write('INSERT INTO workspaces VALUES (?,?,?,?,?,?)',('task','project',str(self.workspace),'branch','ready',1))
         self.host=SimpleNamespace(STORE=self.store,DATA=server.DATA,AUTH=security.OwnerAuth('synthetic-preview-owner-000000000000000'),
-            network_policy=SimpleNamespace(offline_only=lambda:True),require_execution=lambda:None,
+            network_policy=SimpleNamespace(workstation_mode=lambda:True),require_execution=lambda:None,
             safe_workspace_path=lambda row:Path(row['path']),project_agent=SimpleNamespace(running=lambda task:False),
             now=server.now,uid=server.uid,STOPPING=threading.Event(),redacted=server.redacted,terminate_process_group=server.terminate_process_group)
         self.service=previews.Previews(self.host);self.addCleanup(self.service.close)

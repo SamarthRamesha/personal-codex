@@ -130,7 +130,7 @@ def _ollama_payload(request: dict, *, stream: bool) -> dict:
         payload = {"model": model, "prompt": prompt, "stream": stream}
     else:
         payload = {"model": model, "messages": [{"role": "user", "content": prompt}], "stream": stream}
-    if network_policy.offline_only():
+    if network_policy.workstation_mode() and request.get("kind") != "jarvis":
         network_policy.require_provider(request)
         metadata = post_json(endpoint, "/api/show", {"model": model}, timeout=5)
         if metadata.get("remote_model") or metadata.get("remote_host"):
@@ -138,6 +138,11 @@ def _ollama_payload(request: dict, *, stream: bool) -> dict:
         payload.update(think=False, keep_alive="3m", options={"num_ctx": 8192, "num_predict": 2048 if request.get("json_output") else 768, "temperature": 0.2})
         if request.get("json_output"):
             payload["format"] = "json"
+    if request.get("bounded_options"):
+        metadata = post_json(endpoint, "/api/show", {"model": model}, timeout=5)
+        if metadata.get("remote_model") or metadata.get("remote_host"):
+            raise ProviderTransportError("The selected Ollama tag points to a remote model")
+        payload.update(think=False, keep_alive="1m", options={"num_ctx": 8192, "num_predict": 1024, "temperature": 0.2})
     return payload
 
 
@@ -158,12 +163,12 @@ class OllamaTransport:
         endpoint = request.get("endpoint")
         _endpoint(endpoint)
         payload = _ollama_payload(request, stream=False)
-        timeout = OFFLINE_TIMEOUT_SECONDS if network_policy.offline_only() else self.timeout
+        timeout = OFFLINE_TIMEOUT_SECONDS if network_policy.workstation_mode() and request.get('kind') != 'jarvis' else self.timeout
         reply = post_json(endpoint, self.path(endpoint), payload, timeout=timeout,
                           max_bytes=self.max_bytes, cloud_allowed=bool(request.get("cloud_allowed")))
         if reply.get("error"):
             raise ProviderTransportError("Ollama reported an error for this model or request")
-        if network_policy.offline_only() and (reply.get("remote_model") or reply.get("remote_host")):
+        if network_policy.workstation_mode() and (reply.get("remote_model") or reply.get("remote_host")):
             raise ProviderTransportError("Ollama returned an upstream model response")
         if request.get("json_output") and reply.get("done_reason") == "length":
             raise ProviderTransportError("Structured response reached its token limit; emit one small file change per proposal")
@@ -320,31 +325,33 @@ class OllamaStreamTransport:
     """
 
     def __init__(self, timeout: float = DEFAULT_TIMEOUT_SECONDS, max_bytes: int = MAX_PROVIDER_RESPONSE_BYTES,
-                 max_chunks: int = MAX_STREAM_CHUNKS):
+                 max_chunks: int = MAX_STREAM_CHUNKS, *, connection_factory=None, headers=None):
         self.timeout, self.max_bytes, self.max_chunks = timeout, max_bytes, max_chunks
+        self.connection_factory, self.headers = connection_factory, dict(headers or {})
 
     def __call__(self, request: dict) -> dict:
         started, first_text, terminal = time.monotonic(), None, {}
         endpoint = request.get("endpoint")
         parts, host, port = _endpoint(endpoint)
-        if host not in LOOPBACK_HOSTS and not request.get("cloud_allowed"):
+        if host not in LOOPBACK_HOSTS and not request.get("cloud_allowed") and self.connection_factory is None:
             raise ProviderTransportError("Non-cloud provider transport refuses a non-loopback endpoint")
         stop_check = request.get("stop_check") or (lambda: False)
         on_chunk = request.get("on_chunk") or (lambda count: None)
         on_text = request.get("on_text") or (lambda text: None)
         path = OllamaTransport(timeout=self.timeout).path(endpoint)
         payload = _ollama_payload(request, stream=True)
-        timeout = OFFLINE_TIMEOUT_SECONDS if network_policy.offline_only() else self.timeout
+        timeout = OFFLINE_TIMEOUT_SECONDS if network_policy.workstation_mode() and request.get('kind') != 'jarvis' else self.timeout
         body = json.dumps(payload).encode("utf-8")
         connection_class = HTTPSConnection if parts.scheme == "https" else HTTPConnection
-        connection = connection_class(host, port, timeout=timeout)
+        connection = (self.connection_factory(host, port, timeout) if self.connection_factory
+                      else connection_class(host, port, timeout=timeout))
         pieces, total, chunks, done = [], 0, 0, False
         guard=_StreamGuard(connection,stop_check,timeout)
         response=None
         try:
             connection.request("POST", path, body=body,
                                headers={"Content-Type": "application/json", "Accept": "application/x-ndjson",
-                                        "Connection": "close"})
+                                        "Connection": "close", **self.headers})
             guard.socket=connection.sock
             if guard.reason:raise ProviderTransportError(guard.reason)
             response = connection.getresponse()
@@ -372,7 +379,7 @@ class OllamaStreamTransport:
                     raise ProviderTransportError("Provider returned an unexpected streaming chunk")
                 if entry.get("error"):
                     raise ProviderTransportError("Ollama reported an error during streaming")
-                if network_policy.offline_only() and (entry.get("remote_model") or entry.get("remote_host")):
+                if network_policy.workstation_mode() and (entry.get("remote_model") or entry.get("remote_host")):
                     raise ProviderTransportError("Ollama returned an upstream model response")
                 if entry.get("done") is True:
                     done = True
@@ -412,9 +419,10 @@ class OpenAIStreamTransport:
     """
 
     def __init__(self, secret_ref: str = "", *, secret_reader=None, timeout: float = DEFAULT_TIMEOUT_SECONDS,
-                 max_bytes: int = MAX_PROVIDER_RESPONSE_BYTES, max_chunks: int = MAX_STREAM_CHUNKS):
+                 max_bytes: int = MAX_PROVIDER_RESPONSE_BYTES, max_chunks: int = MAX_STREAM_CHUNKS, connection_factory=None):
         self.secret_ref, self.secret_reader, self.timeout = secret_ref, secret_reader, timeout
         self.max_bytes, self.max_chunks = max_bytes, max_chunks
+        self.connection_factory = connection_factory
 
     def __call__(self, request: dict) -> dict:
         started, first_text, usage = time.monotonic(), None, {}
@@ -436,9 +444,12 @@ class OpenAIStreamTransport:
             headers["Authorization"] = f"Bearer {secret}"
         payload = {"model": request.get("model"), "messages": [{"role": "user", "content": request.get("prompt")}],
                    "stream": True}
+        if request.get('kind') == 'jarvis':
+            payload.update(max_tokens=384,temperature=0.2,stream_options={'include_usage':True})
         body = json.dumps(payload).encode("utf-8")
         connection_class = HTTPSConnection if parts.scheme == "https" else HTTPConnection
-        connection = connection_class(host, port, timeout=self.timeout)
+        connection = (self.connection_factory(host,port,self.timeout) if self.connection_factory
+                      else connection_class(host, port, timeout=self.timeout))
         pieces, total, chunks, done = [], 0, 0, False
         guard=_StreamGuard(connection,stop_check,self.timeout)
         response=None
@@ -477,7 +488,13 @@ class OpenAIStreamTransport:
                 if entry.get("error"):
                     raise ProviderTransportError("Provider reported an error during streaming")
                 if isinstance(entry.get("usage"), dict):
-                    usage = model_observations.reported_usage(entry["usage"], kind="openai")
+                    usage.update(model_observations.reported_usage(entry["usage"], kind="openai"))
+                if request.get('kind') == 'jarvis' and isinstance(entry.get('timings'),dict):
+                    timings=entry['timings']
+                    duration=model_observations.number(timings.get('predicted_ms'),86_400_000)
+                    count=model_observations.number(timings.get('predicted_n'),10**9,integer=True)
+                    if duration is not None and count is not None:
+                        usage.update(model_observations.reported_usage({'eval_count':count,'eval_duration':int(duration*1_000_000)}))
                 text = ""
                 for choice in entry.get("choices") or []:
                     delta = choice.get("delta") if isinstance(choice, dict) else None

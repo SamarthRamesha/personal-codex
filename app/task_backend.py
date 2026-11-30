@@ -34,7 +34,7 @@ class NativeTaskBackend:
         self.host = host
 
     def _require(self, *, execution=True):
-        if not self.host.network_policy.offline_only() or not self.host.AUTH.enabled:
+        if not self.host.network_policy.workstation_mode() or not self.host.AUTH.enabled:
             raise self.host.ExecutionDisabledError("The native coding backend requires authenticated offline mode")
         if execution:
             self.host.require_execution()
@@ -45,6 +45,8 @@ class NativeTaskBackend:
         row = self.host.provider_row(identifier)
         if not row or not row["enabled"]:
             raise ValueError("The authorized local provider is unavailable")
+        if row.get('kind') == 'jarvis':
+            raise ValueError('Select a Mac coding model; the current JARVIS model is accepted for chat only')
         self.host.network_policy.require_provider(row)
         return row
 

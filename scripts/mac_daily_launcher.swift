@@ -66,8 +66,8 @@ import Darwin
             throw LauncherError.message("The Daily launcher executable is unavailable.")
         }
         child.environment = ["HOME": files.homeDirectoryForCurrentUser.path, "PATH": path, "LANG": "en_US.UTF-8",
-                             "PERSONAL_CODEX_PDF_HELPER": executable.path]
-        for key in ["SSL_CERT_FILE", "SSL_CERT_DIR"] {
+                             "PERSONAL_CODEX_PDF_HELPER": executable.path, "PERSONAL_CODEX_ENABLE_JARVIS": "1"]
+        for key in ["SSL_CERT_FILE", "SSL_CERT_DIR", "SSH_AUTH_SOCK"] {
             if let value = environment[key] { child.environment?[key] = value }
         }
         child.standardOutput = output

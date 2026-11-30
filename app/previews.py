@@ -25,7 +25,7 @@ class Previews:
 
     def workspace(self, task):
         h = self.host
-        if not h.AUTH.enabled or not h.network_policy.offline_only():
+        if not h.AUTH.enabled or not h.network_policy.workstation_mode():
             raise ValueError('Previews require authenticated local offline mode')
         h.require_execution()
         row = self.store.one("SELECT * FROM workspaces WHERE task_id=? AND status='ready'", (task,))

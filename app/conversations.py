@@ -19,13 +19,14 @@ row carries only an environment-variable *name*.
 from __future__ import annotations
 
 import threading
+import json
 import time
 import uuid
 
 try:
-    import providers, network_policy, attachments  # script execution puts app/ on sys.path
+    import providers, network_policy, attachments, jarvis  # script execution puts app/ on sys.path
 except ImportError:  # imported as app.conversations
-    from app import providers, network_policy, attachments
+    from app import providers, network_policy, attachments, jarvis
 
 PROJECT_CONTEXT = None
 
@@ -60,6 +61,8 @@ def transport_for(provider: dict):
     network_policy.require_provider(provider)
     if TRANSPORT is not None:
         return TRANSPORT
+    if provider.get('kind') == jarvis.KIND:
+        return jarvis.transport_for(provider)
     if provider.get("kind") == "mac-worker":
         if WORKER_TRANSPORT is None:raise providers.ProviderTransportError("Mac inference bridge unavailable")
         return WORKER_TRANSPORT
@@ -216,7 +219,7 @@ def resolve_provider(store, conversation: dict, provider_id: str | None) -> dict
     switching = provider_id is not None and provider_id != conversation.get("provider_id")
     requested = provider["model"] if switching else conversation.get("model") or provider["model"]
     if requested != provider["model"]:
-        if network_policy.offline_only():
+        if network_policy.workstation_mode():
             raise ValueError("Switch models by selecting the corresponding offline Ollama provider")
         if provider["kind"] == "mac-worker":
             try:
@@ -371,12 +374,12 @@ def _start_turn(store, conversation: dict, content: str, *, provider: dict | Non
     if regenerate:
         history = regeneration_history(history)
     prompt = build_prompt(history)
-    if network_policy.offline_only() and conversation.get("project_id"):
+    if network_policy.workstation_mode() and conversation.get("project_id"):
         project_id = conversation["project_id"]
         if PROJECT_CONTEXT is not None:
             prompt = PROJECT_CONTEXT(project_id, text) + "\n" + prompt
         prompt = attachments.prompt_block(store, project_id, text, budget=2200) + "\n" + prompt
-    if network_policy.offline_only():
+    if network_policy.workstation_mode():
         study = attachments.prompt_block(store, conversation["id"], text, budget=2200, conversation=True)
         if study:
             prompt = study + "\n" + prompt
@@ -419,21 +422,36 @@ def _run_turn(store, conversation: dict, message_id: str, provider: dict, prompt
     try:
         # Marking the message active belongs inside the turn: if this write fails, the error path
         # and the cleanup below still have to release the slot and the active-answer state.
-        store.write("UPDATE messages SET status='streaming', updated_at=? WHERE id=?", (stamp(), message_id))
-        adapter = transport_for(provider)
-        result = adapter({"provider_id":provider["id"],"kind":provider["kind"],"endpoint": provider["endpoint"], "model": provider["model"], "prompt": prompt,
-                          "cloud_allowed": bool(provider["cloud_allowed"]), "secret_ref": provider.get("secret_ref") or "",
+        store.write("UPDATE messages SET status='streaming', inference_location=?, updated_at=? WHERE id=?", (jarvis.location(provider),stamp(), message_id))
+        def invoke(selected):
+            return transport_for(selected)({"provider_id":selected["id"],"kind":selected["kind"],"endpoint": selected["endpoint"], "model": selected["model"], "prompt": prompt,
+                          "cloud_allowed": bool(selected["cloud_allowed"]), "secret_ref": selected.get("secret_ref") or "",
                           "stop_check": cancel.is_set, "on_text": on_text, "on_chunk": lambda count: None})
+        try:
+            result = invoke(provider)
+        except providers.ProviderTransportError as error:
+            available = (not streamed and not cancel.is_set() and provider['kind'] == jarvis.KIND
+                and jarvis.fallback_enabled(provider) and providers.classify_provider_error(error) in {'unreachable','timeout'}
+                and network_policy.inference_policy() == 'private-hybrid')
+            local = next((row for row in store.rows("SELECT * FROM providers WHERE enabled=1 AND kind='ollama' ORDER BY created_at,id")
+                          if network_policy.provider_allowed(row)), None) if available else None
+            if local is None: raise
+            provider = local
+            store.write("UPDATE messages SET provider_id=?, model=?, inference_location='mac-local', fallback_from='jarvis' WHERE id=?",
+                        (local['id'],local['model'],message_id))
+            result = invoke(local)
         if cancel.is_set():
             raise providers.ProviderTransportError("Stopped by operator")
         text = str((result or {}).get("text") or "").strip()
         if not text:
             raise providers.ProviderTransportError("Provider returned no assistant text")
         latency = int((time.time() - started) * 1000)
-        store.write("UPDATE messages SET content=?, status='complete', error=NULL, latency_ms=?, updated_at=? WHERE id=?",
-                    (text[:MAX_MESSAGE_CHARS], latency, stamp(), message_id))
+        # Publish terminal status only after the turn's other required writes finish.
+        # A caller may close its isolated Store as soon as it observes completion.
         store.write("UPDATE providers SET last_latency_ms=?, last_checked_at=? WHERE id=?",
                     (latency, stamp(), provider["id"]))
+        store.write("UPDATE messages SET content=?, status='complete', error=NULL, latency_ms=?, inference_metrics=?, updated_at=? WHERE id=?",
+                    (text[:MAX_MESSAGE_CHARS], latency, json.dumps(providers.model_observations.invocation_metrics((result or {}).get('metrics'),time.monotonic()-latency/1000)), stamp(), message_id))
     except Exception as error:  # a failing provider must never take the control plane down
         stopped = cancel.is_set()
         latency = int((time.time() - started) * 1000)

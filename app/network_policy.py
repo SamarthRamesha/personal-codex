@@ -27,7 +27,7 @@ MODEL_TAG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,120}$")
 
 def inference_policy():
     value = os.getenv("PERSONAL_CODEX_INFERENCE_POLICY", "development")
-    if value not in {"development", "worker-only", "offline"}:
+    if value not in {"development", "worker-only", "offline", "private-hybrid"}:
         raise ValueError("Invalid inference policy")
     return value
 
@@ -38,6 +38,11 @@ def worker_only():
 
 def offline_only():
     return inference_policy() == "offline"
+
+
+def workstation_mode():
+    """Local authenticated workstation capabilities; private peers require separate consent."""
+    return offline_only() or inference_policy() == "private-hybrid"
 
 
 def model_tag(value, label="Model tag"):
@@ -72,7 +77,15 @@ def provider_allowed(provider):
     if policy == "worker-only":
         return (provider.get("kind") == "mac-worker"
                 and not any(provider.get(key) for key in ("endpoint", "secret_ref", "cloud_allowed")))
-    if policy == "offline":
+    if policy == "private-hybrid" and provider.get("kind") == "jarvis":
+        try:
+            from .jarvis import endpoint
+        except ImportError:
+            from jarvis import endpoint
+        try: endpoint(provider.get("endpoint")); model_tag(provider.get("model"))
+        except ValueError: return False
+        return not provider.get("secret_ref") and not provider.get("cloud_allowed")
+    if policy in {"offline", "private-hybrid"}:
         return (provider.get("kind") == "ollama" and provider.get("endpoint") == OLLAMA_ENDPOINT
                 and provider.get("model") in offline_models()
                 and not provider.get("secret_ref") and not provider.get("cloud_allowed"))
@@ -161,7 +174,7 @@ def install():
 def configure(host,mode,production=False):
     value=os.getenv('PERSONAL_CODEX_DENY_CONNECT','0')
     only=worker_only()
-    if offline_only() and host != "127.0.0.1":
+    if workstation_mode() and host != "127.0.0.1":
         raise ValueError("Offline mode requires the 127.0.0.1 listener")
     if value not in {'0','1'}:raise ValueError('Invalid outbound restriction setting')
     if production and (not only or value!='1'):

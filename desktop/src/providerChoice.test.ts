@@ -19,4 +19,11 @@ describe('provider choice',()=>{
     expect(providerForModel(providers,'x')).toBeUndefined();
     expect(providerForModel(providers,'')).toBeUndefined();
   });
+
+  it('keeps an identical model name on the selected computer',()=>{
+    const mac=provider('mac','same:1b');
+    const jarvis=provider('server','same:1b',{kind:'jarvis',endpoint:'https://jarvis.fixture.ts.net'});
+    expect(providerForModel([mac,jarvis],'same:1b',jarvis)?.id).toBe('server');
+    expect(providerForModel([mac,jarvis],'same:1b',mac)?.id).toBe('mac');
+  });
 });

@@ -4,6 +4,8 @@
 
 A private AI assistant for your Mac. Chat with an installed Ollama model, study local files, and review changes to coding projects. Your conversations stay available after you quit.
 
+**Mac + JARVIS:** real CPU inference now works on the owner's server through verified SSH, alongside the Mac's local Ollama. The new integration adds model discovery, streamed answers, saved computer attribution and guarded Mac fallback. The server runtime is currently temporary across reboots; see [connection, evidence and limits](docs/JARVIS_CONNECTION.md).
+
 **Current integration status — 30 November 2026:** Daily is installed on the ARM64 Mac. Actual Qwen chat, table/code/math rendering, follow-up context and all 12 native automation/OCR fixture checks passed with owner-approved permissions. Packaged study/coding, restart, attachment isolation and recovery checks also passed. Safari navigation can succeed while page verification fails; its repair and broader GUI acceptance remain open. [Installed acceptance and limits](docs/INSTALLATION_ACCEPTANCE_2026_11_30.md) · [Earlier repair evidence](docs/DAILY_ACCEPTANCE.md)
 
 ## Start here

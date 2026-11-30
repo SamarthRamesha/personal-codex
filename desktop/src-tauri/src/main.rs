@@ -117,7 +117,7 @@ async fn connect_backend(base_url: String, token: String, state: State<'_, Arc<B
     if report["api_version"] != 1 || report["ok"] != true || (connection.base.scheme() == "https" && report["authenticated"] != true) {
         return Err("Backend identity or authentication policy is incompatible".into());
     }
-    if offline.is_some() && (report["inference_policy"] != "offline" || report["authenticated"] != true
+    if offline.is_some() && ((report["inference_policy"] != "offline" && report["inference_policy"] != "private-hybrid") || report["authenticated"] != true
         || report["cloud_fallback"] != false) {
         return Err("The authenticated offline backend is required".into());
     }
