@@ -3,11 +3,11 @@ import Foundation
 @MainActor final class FakeDriver: AutomationDriver {
     var trust = true; var valid = true; var values = ["input": "", "result": "Ready"]; var actions = 0
     var mutateBeforeAction = false; var afterAction: (() -> Void)?
-    var ignoreActions = false
+    var ignoreActions = false; var onActivate: (() -> Void)?
     var buttonLabel = "Preview"
     func permitted() -> Bool { trust }
     func targetValid() -> Bool { valid }
-    func activate() throws { if !valid { throw AutomationError.targetChanged } }
+    func activate() throws { if !valid { throw AutomationError.targetChanged }; onActivate?() }
     func observe(scope: String) throws -> Observation {
         Observation(scopeID: scope, window: "Synthetic fixture", controls: [
             Control(id: "input", role: "AXTextField", label: "Message", value: values["input"], enabled: true, editable: true, pressable: false, sensitive: false),
@@ -147,6 +147,11 @@ import Foundation
         let changedKey = try changedLabel.prepare(proposal, digest: changedLabel.observe().digest)
         relabelled.afterAction = { relabelled.buttonLabel = "Send" }
         expect(fails { _ = try changedLabel.execute(id: changedKey, confirmed: true) } && relabelled.actions == 1, "Revalidate safety after every action")
+        let refocused = FakeDriver(); let activationSession = AutomationSession(driver: refocused)
+        let activationKey = try activationSession.prepare(proposal, digest: activationSession.observe().digest)
+        refocused.onActivate = { refocused.values["input"] = "changed while focusing" }
+        expect(fails { _ = try activationSession.execute(id: activationKey, confirmed: true) } && refocused.actions == 0,
+               "Activation cannot bypass the approved observation or perform an action after a change")
         let ignoring = FakeDriver(); ignoring.ignoreActions = true; let ignored = AutomationSession(driver: ignoring)
         let ignoredKey = try ignored.prepare(proposal, digest: ignored.observe().digest)
         let notVerified = try ignored.execute(id: ignoredKey, confirmed: true)

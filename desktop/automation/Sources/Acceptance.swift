@@ -50,6 +50,11 @@ import CoreGraphics
                                   expectedNumber: axInt(windows[primary], "AXWindowNumber"))
     let session = AutomationSession(driver: driver)
     targetState = { driver.diagnostics() }; actionCount = { session.completedActions }
+    // Establish the fixture's initial focus before taking the approval baseline. AppKit can
+    // change exposed control state while a newly opened window becomes key. The production
+    // executor still refuses any later observation change, including one during activation.
+    stage = "focus_primary_window"
+    try driver.activate()
     stage = "read_primary_window"
     let initial = try session.observe()
     func find(_ snapshot: Observation, label: String, role: String) throws -> Control {
