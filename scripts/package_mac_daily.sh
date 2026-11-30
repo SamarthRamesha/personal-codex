@@ -35,7 +35,9 @@ cat > "$contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -O "$root/scripts/mac_daily_launcher.swift" \
+daily_cache="$(mktemp -d "${TMPDIR:-/tmp}/personal-codex-daily-build.XXXXXX")"
+trap 'rm -rf "$daily_cache"' EXIT
+xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -O -module-cache-path "$daily_cache" "$root/scripts/mac_daily_launcher.swift" \
   -o "$contents/MacOS/personal-codex-daily"
 codesign --force --sign - "$daily"
 codesign --verify --deep --strict "$daily"
