@@ -16,6 +16,8 @@ func emit(_ value: [String: Any]) {
     var session: AutomationSession?
     func handle(_ request: [String: Any], id: String) async throws -> [String: Any] {
         guard let operation = request["op"] as? String else { throw AutomationError.invalidRequest }
+        _ = NSApplication.shared
+        refreshAppKitMetadata()
         switch operation {
         case "self_check":
             guard request["confirmed"] as? Bool == true else { throw AutomationError.actionNotConfirmed }

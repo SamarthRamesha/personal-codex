@@ -29,6 +29,25 @@ import Foundation
     var passed = 0
     func expect(_ value: @autoclosure () -> Bool, _ message: String) { guard value() else { fatalError(message) }; passed += 1 }
     func fails(_ body: () throws -> Void) -> Bool { do { try body(); return false } catch { return true } }
+    var active = false; var focusReads = 0
+    let focusRead: () -> (pid: pid_t?, frontmost: Bool?) = { focusReads += 1; return (42, active) }
+    expect(!liveFocusMatches(expectedPID: 42, read: focusRead), "A background app cannot receive actions")
+    active = true
+    expect(liveFocusMatches(expectedPID: 42, read: focusRead), "A fresh live focus read observes activation")
+    active = false
+    expect(!liveFocusMatches(expectedPID: 42, read: focusRead), "A later focus loss immediately refuses actions without cached state")
+    expect(focusReads == 3, "Each decision reads current focus instead of retaining an earlier answer")
+    expect(!liveFocusMatches(expectedPID: 42) { (43, true) }, "Another foreground process cannot authorize the target")
+    expect(!liveFocusMatches(expectedPID: 42) { (nil, true) }, "Unknown process identity refuses input")
+    expect(!liveFocusMatches(expectedPID: 42) { (42, nil) }, "Missing focus data refuses input")
+    expect(!liveFocusMatches(expectedPID: 0) { (0, true) }, "Invalid process zero refuses input")
+    expect(!liveFocusMatches(expectedPID: -1) { (-1, true) }, "Invalid negative process refuses input")
+    expect(windowBelongsToProcess(expectedPID: 42, applicationPID: 42, windowPID: 42, role: "AXWindow"), "An exact observed window belongs to its confirmed process")
+    expect(!windowBelongsToProcess(expectedPID: 42, applicationPID: 43, windowPID: 42, role: "AXWindow"), "A different application handle cannot bind a window")
+    expect(!windowBelongsToProcess(expectedPID: 42, applicationPID: 42, windowPID: 43, role: "AXWindow"), "A foreign process window cannot bind even with the same title")
+    expect(!windowBelongsToProcess(expectedPID: 42, applicationPID: 42, windowPID: 42, role: "AXWebArea"), "Page content cannot impersonate a native window")
+    expect(!windowBelongsToProcess(expectedPID: 42, applicationPID: 42, windowPID: nil, role: "AXWindow"), "An unreadable window identity refuses binding")
+    expect(!windowBelongsToProcess(expectedPID: 0, applicationPID: 0, windowPID: 0, role: "AXWindow"), "Invalid process identity cannot bind a window")
     var restoring = BrowserBaselineReadiness(began: 0)
     expect(!restoring.ready(windowCount: 0, at: 0), "An initially empty Safari tree is not a new-window baseline")
     expect(!restoring.ready(windowCount: 0, at: 0.5), "An empty tree must allow window restoration before Cmd-N")

@@ -13,9 +13,11 @@ struct BrowserAttemptFailure: Error {
     var originAvailable = false
     var expectedOrigin = false
     var focused = false
+    var targetState: [String: Bool] = [:]
     var description: String {
         let navigation = stage == "verify_origin" ? "; origin available: \(originAvailable); expected origin: \(expectedOrigin); focused: \(focused)" : ""
-        return "\(reason.rawValue) (browser stage: \(stage); existing windows: \(existingWindows); new windows: \(newWindows)\(navigation))"
+        let state = targetState.keys.sorted().map { "\($0): \(targetState[$0]!)" }.joined(separator: "; ")
+        return "\(reason.rawValue) (browser stage: \(stage); existing windows: \(existingWindows); new windows: \(newWindows)\(navigation)\(state.isEmpty ? "" : "; " + state))"
     }
 }
 
@@ -49,6 +51,7 @@ func accessibleBrowserWindows(_ application: AXUIElement) -> [AXUIElement]? {
     let began = ProcessInfo.processInfo.systemUptime
     var readiness = BrowserBaselineReadiness(began: began)
     while ProcessInfo.processInfo.systemUptime - began < 3 {
+        refreshAppKitMetadata()
         guard !app.isTerminated else { throw AutomationError.targetChanged }
         let windows = app.isFinishedLaunching ? accessibleBrowserWindows(application) : nil
         if readiness.ready(windowCount: windows?.count, at: ProcessInfo.processInfo.systemUptime), let windows { return windows }
@@ -76,9 +79,12 @@ func browserChromeControl(_ field: AXUIElement, window: AXUIElement) -> Bool {
 }
 
 @MainActor func browserKey(_ pid: pid_t, code: CGKeyCode, command: Bool = false) throws {
-    guard CGPreflightPostEventAccess(), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-          let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
-          let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) else { throw AutomationError.permissionRequired }
+    let application = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(application, 0.35)
+    guard CGPreflightPostEventAccess() else { throw AutomationError.permissionRequired }
+    guard applicationIsFrontmost(application, pid: pid) else { throw AutomationError.windowNotFocused }
+    guard let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
+          let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) else { throw AutomationError.unsupported }
     if command { down.flags = .maskCommand; up.flags = .maskCommand }
     down.postToPid(pid); up.postToPid(pid)
 }
@@ -98,8 +104,11 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     var originAvailable = false
     var expectedOrigin = false
     var navigationFocused = false
+    var lastTargetState: [String: Bool] = [:]
     do {
     guard AXIsProcessTrusted(), CGPreflightPostEventAccess() else { throw AutomationError.permissionRequired }
+    _ = NSApplication.shared
+    refreshAppKitMetadata()
     stage = "destination"
     guard browserIdentifiers.contains(bundle), permittedBrowserURL(destination), let url = URL(string: destination) else { throw AutomationError.unsafeTarget }
     let app: NSRunningApplication
@@ -114,7 +123,7 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     stage = "activate"
     guard app.activate(options: []) else { throw AutomationError.targetChanged }
     let focusDeadline = ProcessInfo.processInfo.systemUptime + 1
-    while NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier && ProcessInfo.processInfo.systemUptime < focusDeadline {
+    while !applicationIsFrontmost(application, pid: app.processIdentifier) && ProcessInfo.processInfo.systemUptime < focusDeadline {
         try await Task.sleep(nanoseconds: 20_000_000)
     }
     // A cold browser can publish a startup window after activation. Include it in the
@@ -122,6 +131,7 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     if running == nil {
         let startupDeadline = ProcessInfo.processInfo.systemUptime + 2
         while ProcessInfo.processInfo.systemUptime < startupDeadline {
+            refreshAppKitMetadata()
             if app.isFinishedLaunching && axValue(application, kAXFocusedWindowAttribute) != nil { break }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
@@ -142,19 +152,14 @@ func permittedBrowserURL(_ raw: String) -> Bool {
         if let first = new.first { created = (first.offset, first.element); break }
         try await Task.sleep(nanoseconds: 30_000_000)
     }
-    guard let (index, window) = created, focusedWindow(application, equals: window) else { throw AutomationError.targetChanged }
+    guard let (_, window) = created, focusedWindow(application, equals: window) else { throw AutomationError.targetChanged }
     stage = "bind_window"
-    // NativeDriver re-lists the windows to bind. Creating a window reorders that list, so an index
-    // alone could bind a different window; carry the identity just observed and let it be refused.
-    let observedTitle = axString(window, kAXTitleAttribute)
-    let driver = try NativeDriver(pid: app.processIdentifier, windowIndex: index,
-                                  expectedTitle: observedTitle.isEmpty ? nil : observedTitle,
-                                  expectedNumber: axInt(window, "AXWindowNumber"))
+    let driver = try NativeDriver(app: app, application: application, observedWindow: window)
     guard CFEqual(driver.window, window), focusedWindow(application, equals: window) else { throw AutomationError.targetChanged }
     try browserKey(app.processIdentifier, code: 37, command: true)
     stage = "address_field"
     try await Task.sleep(nanoseconds: 80_000_000)
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+    guard applicationIsFrontmost(application, pid: app.processIdentifier),
           focusedWindow(application, equals: window), let focus = axValue(application, kAXFocusedUIElementAttribute),
           CFGetTypeID(focus) == AXUIElementGetTypeID() else { throw AutomationError.targetChanged }
     let field = unsafeBitCast(focus, to: AXUIElement.self)
@@ -170,7 +175,8 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     let navigationDeadline = ProcessInfo.processInfo.systemUptime + 4
     while ProcessInfo.processInfo.systemUptime < navigationDeadline {
         driver.scopedOrigin = nil
-        navigationFocused = NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier && focusedWindow(application, equals: window)
+        lastTargetState = driver.diagnostics()
+        navigationFocused = lastTargetState["frontmost_target"] == true && lastTargetState["focused_window_matches"] == true
         let snapshot: Observation? = navigationFocused ? (try? driver.observe(scope: "browser-start")) : nil
         originAvailable = snapshot?.origin != nil
         expectedOrigin = snapshot?.origin != nil && snapshot?.origin == AutomationPolicy.origin(url.absoluteString)
@@ -181,7 +187,9 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     }
     throw AutomationError.verificationFailed
     } catch let error as AutomationError {
-        throw BrowserAttemptFailure(reason: error, stage: stage, existingWindows: existingCount, newWindows: newCount,
-                                    originAvailable: originAvailable, expectedOrigin: expectedOrigin, focused: navigationFocused)
+        var failure = BrowserAttemptFailure(reason: error, stage: stage, existingWindows: existingCount, newWindows: newCount,
+                                            originAvailable: originAvailable, expectedOrigin: expectedOrigin, focused: navigationFocused)
+        failure.targetState = lastTargetState
+        throw failure
     }
 }

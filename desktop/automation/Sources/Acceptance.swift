@@ -66,6 +66,12 @@ import CoreGraphics
     let key = try session.prepare(plan, digest: initial.digest)
     func record(_ name: String, _ pass: Bool) { checks.append(["name": name, "passed": pass]) }
     record("prepare_is_read_only", try session.observe().digest == initial.digest)
+    let exact = try NativeDriver(app: app, application: application, observedWindow: windows[primary])
+    record("direct_observed_window_binding", try exact.observe(scope: session.id).digest == initial.digest)
+    do {
+        _ = try NativeDriver(app: app, application: application, observedWindow: application)
+        record("non_window_binding_refused", false)
+    } catch AutomationError.targetChanged { record("non_window_binding_refused", true) }
     stage = "window_identity_check"
     // A wrong identity must be refused rather than silently controlling this window.
     var identityRefused = false

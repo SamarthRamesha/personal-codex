@@ -71,7 +71,7 @@ describe('scoped Mac automation',()=>{
   it('binds a created browser window by identity, not by position alone',()=>{
     // Creating a window reorders the accessibility list, so binding the index alone could control a
     // different window than the one just created and focused.
-    expect(browser).toContain('expectedTitle: observedTitle.isEmpty ? nil : observedTitle');
-    expect(browser).toContain('expectedNumber: axInt(window, "AXWindowNumber")');
+    expect(browser).toContain('NativeDriver(app: app, application: application, observedWindow: window)');
+    expect(driver).toContain('windowBelongsToProcess');
   });
 });

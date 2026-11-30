@@ -18,6 +18,25 @@ func axElements(_ element: AXUIElement, _ attribute: String, max: Int) -> [AXUIE
 func axInt(_ element: AXUIElement, _ attribute: String) -> Int? {
     (axValue(element, attribute) as? NSNumber)?.intValue
 }
+// AppKit documents that changing NSRunningApplication properties are cached until a run-loop turn.
+@MainActor func refreshAppKitMetadata() {
+    RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+}
+func liveFocusMatches(expectedPID: pid_t, read: () -> (pid: pid_t?, frontmost: Bool?)) -> Bool {
+    guard expectedPID > 0 else { return false }
+    let current = read()
+    return current.pid == expectedPID && current.frontmost == true
+}
+func windowBelongsToProcess(expectedPID: pid_t, applicationPID: pid_t?, windowPID: pid_t?, role: String) -> Bool {
+    expectedPID > 0 && applicationPID == expectedPID && windowPID == expectedPID && role == "AXWindow"
+}
+func applicationIsFrontmost(_ application: AXUIElement, pid: pid_t) -> Bool {
+    liveFocusMatches(expectedPID: pid) {
+        var observed: pid_t = 0
+        guard AXUIElementGetPid(application, &observed) == .success else { return (nil, nil) }
+        return (observed, axValue(application, kAXFrontmostAttribute) as? Bool)
+    }
+}
 func axElementValue(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
     guard let value = axValue(element, attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
     return unsafeBitCast(value, to: AXUIElement.self)
@@ -41,7 +60,7 @@ func rect(_ element: AXUIElement) -> CGRect? {
     var sensitivePresent = false
     var scopedOrigin: String?
     var browser: Bool { browserIdentifiers.contains(identifier) }
-    init(pid: pid_t, windowIndex: Int, expectedTitle: String? = nil, expectedNumber: Int? = nil) throws {
+    convenience init(pid: pid_t, windowIndex: Int, expectedTitle: String? = nil, expectedNumber: Int? = nil) throws {
         guard AXIsProcessTrusted() else { throw AutomationError.permissionRequired }
         _ = NSApplication.shared
         guard let app = NSRunningApplication(processIdentifier: pid), let identifier = app.bundleIdentifier,
@@ -59,11 +78,24 @@ func rect(_ element: AXUIElement) -> CGRect? {
         if let expectedNumber, let observedNumber = axInt(selected, "AXWindowNumber"), observedNumber != expectedNumber {
             throw AutomationError.targetChanged
         }
+        try self.init(app: app, application: application, observedWindow: selected)
+    }
+    /// Bind the exact window already observed by browser creation, without another positional lookup.
+    init(app: NSRunningApplication, application: AXUIElement, observedWindow: AXUIElement) throws {
+        guard AXIsProcessTrusted(), let identifier = app.bundleIdentifier,
+              AutomationPolicy.permittedApp(identifier), !app.isTerminated else { throw AutomationError.unsafeTarget }
+        _ = NSApplication.shared
+        var applicationPID: pid_t = 0; var windowPID: pid_t = 0
+        guard AXUIElementGetPid(application, &applicationPID) == .success,
+              AXUIElementGetPid(observedWindow, &windowPID) == .success,
+              windowBelongsToProcess(expectedPID: app.processIdentifier, applicationPID: applicationPID,
+                                     windowPID: windowPID, role: axString(observedWindow, kAXRoleAttribute)) else { throw AutomationError.targetChanged }
         self.app = app; self.launched = app.launchDate; self.identifier = identifier
-        self.application = application; self.window = selected
+        self.application = application; self.window = observedWindow
     }
     func permitted() -> Bool { AXIsProcessTrusted() }
     func targetValid() -> Bool {
+        refreshAppKitMetadata()
         guard let current = NSRunningApplication(processIdentifier: app.processIdentifier), !current.isTerminated,
               current.bundleIdentifier == identifier, current.launchDate == launched else { return false }
         return axElements(application, kAXWindowsAttribute, max: 20).contains { CFEqual($0, window) }
@@ -73,7 +105,7 @@ func rect(_ element: AXUIElement) -> CGRect? {
         return ["permission_available": permitted(), "process_present": current != nil && current?.isTerminated == false,
                 "bundle_matches": current?.bundleIdentifier == identifier, "launch_matches": current?.launchDate == launched,
                 "selected_window_present": axElements(application, kAXWindowsAttribute, max: 20).contains { CFEqual($0, window) },
-                "frontmost_target": NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+                "frontmost_target": applicationIsFrontmost(application, pid: app.processIdentifier),
                 "focused_window_matches": focusedWindow(application, equals: window)]
     }
     func activate() throws {
@@ -88,7 +120,7 @@ func rect(_ element: AXUIElement) -> CGRect? {
         let deadline = ProcessInfo.processInfo.systemUptime + 1.5
         while ProcessInfo.processInfo.systemUptime < deadline {
             guard targetValid() else { throw AutomationError.targetChanged }
-            if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+            if applicationIsFrontmost(application, pid: app.processIdentifier),
                focusedWindow(application, equals: window) { return }
             RunLoop.current.run(until: Date().addingTimeInterval(0.02))
         }
@@ -177,7 +209,7 @@ func rect(_ element: AXUIElement) -> CGRect? {
         return Observation(scopeID: scope, window: short(axString(window, kAXTitleAttribute)), controls: controls, truncated: truncated, browser: browser, origin: origin)
     }
     func perform(_ step: Step, control: Control) throws {
-        guard permitted(), targetValid(), NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+        guard permitted(), targetValid(), applicationIsFrontmost(application, pid: app.processIdentifier),
               focusedWindow(application, equals: window),
               let element = references[control.id] else { throw AutomationError.targetChanged }
         switch step.operation {
@@ -187,7 +219,7 @@ func rect(_ element: AXUIElement) -> CGRect? {
             guard let text = step.text,
                   AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString) == .success else { throw AutomationError.unsupported }
         case "key":
-            guard CGPreflightPostEventAccess(),
+            guard CGPreflightPostEventAccess(), applicationIsFrontmost(application, pid: app.processIdentifier),
                   AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success,
                   focusedWindow(application, equals: window),
                   let focused = axValue(application, kAXFocusedUIElementAttribute), CFEqual(focused, element) else { throw AutomationError.permissionRequired }
