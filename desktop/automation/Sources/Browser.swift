@@ -10,9 +10,51 @@ struct BrowserAttemptFailure: Error {
     let stage: String
     let existingWindows: Int
     let newWindows: Int
+    var originAvailable = false
+    var expectedOrigin = false
+    var focused = false
     var description: String {
-        "\(reason.rawValue) (browser stage: \(stage); existing windows: \(existingWindows); new windows: \(newWindows))"
+        let navigation = stage == "verify_origin" ? "; origin available: \(originAvailable); expected origin: \(expectedOrigin); focused: \(focused)" : ""
+        return "\(reason.rawValue) (browser stage: \(stage); existing windows: \(existingWindows); new windows: \(newWindows)\(navigation))"
     }
+}
+
+/// An empty first AXWindows result can precede Safari's restored windows. Do not treat that
+/// transient result as proof that all subsequently observed windows belong to our Cmd-N.
+struct BrowserBaselineReadiness {
+    let began: TimeInterval
+    private var count: Int?
+    private var stableSince: TimeInterval?
+    init(began: TimeInterval) { self.began = began }
+    mutating func ready(windowCount: Int?, at now: TimeInterval) -> Bool {
+        guard now >= began, let windowCount, windowCount >= 0 else {
+            count = nil; stableSince = nil; return false
+        }
+        if count != windowCount { count = windowCount; stableSince = now }
+        guard let stableSince, now - stableSince >= 0.3 else { return false }
+        // Zero windows is legitimate for a running browser whose last window was closed, but
+        // only after giving its accessibility tree/restoration a bounded chance to initialize.
+        return windowCount > 0 || now - began >= 2
+    }
+}
+
+func accessibleBrowserWindows(_ application: AXUIElement) -> [AXUIElement]? {
+    var array: CFArray?
+    guard AXUIElementCopyAttributeValues(application, kAXWindowsAttribute as CFString, 0, 21, &array) == .success,
+          let windows = array as? [AXUIElement] else { return nil }
+    return windows
+}
+
+@MainActor func settledBrowserWindows(_ application: AXUIElement, app: NSRunningApplication) async throws -> [AXUIElement] {
+    let began = ProcessInfo.processInfo.systemUptime
+    var readiness = BrowserBaselineReadiness(began: began)
+    while ProcessInfo.processInfo.systemUptime - began < 3 {
+        guard !app.isTerminated else { throw AutomationError.targetChanged }
+        let windows = app.isFinishedLaunching ? accessibleBrowserWindows(application) : nil
+        if readiness.ready(windowCount: windows?.count, at: ProcessInfo.processInfo.systemUptime), let windows { return windows }
+        try await Task.sleep(nanoseconds: 50_000_000)
+    }
+    throw AutomationError.targetChanged
 }
 
 @MainActor func focusedWindow(_ application: AXUIElement, equals window: AXUIElement) -> Bool {
@@ -53,6 +95,9 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     var stage = "permission"
     var existingCount = 0
     var newCount = 0
+    var originAvailable = false
+    var expectedOrigin = false
+    var navigationFocused = false
     do {
     guard AXIsProcessTrusted(), CGPreflightPostEventAccess() else { throw AutomationError.permissionRequired }
     stage = "destination"
@@ -81,7 +126,8 @@ func permittedBrowserURL(_ raw: String) -> Bool {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
     }
-    let before = axElements(application, kAXWindowsAttribute, max: 21)
+    stage = "baseline_windows"
+    let before = try await settledBrowserWindows(application, app: app)
     existingCount = before.count; stage = "window_limit"
     guard before.count <= 19 else { throw AutomationError.unsafeTarget }
     try browserKey(app.processIdentifier, code: 45, command: true)
@@ -124,15 +170,18 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     let navigationDeadline = ProcessInfo.processInfo.systemUptime + 4
     while ProcessInfo.processInfo.systemUptime < navigationDeadline {
         driver.scopedOrigin = nil
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
-           focusedWindow(application, equals: window), let origin = AutomationPolicy.origin(url.absoluteString),
-           let snapshot = try? driver.observe(scope: "browser-start"), snapshot.origin == origin {
+        navigationFocused = NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier && focusedWindow(application, equals: window)
+        let snapshot: Observation? = navigationFocused ? (try? driver.observe(scope: "browser-start")) : nil
+        originAvailable = snapshot?.origin != nil
+        expectedOrigin = snapshot?.origin != nil && snapshot?.origin == AutomationPolicy.origin(url.absoluteString)
+        if navigationFocused, expectedOrigin, let snapshot {
             driver.scopedOrigin = snapshot.origin; return driver
         }
         try await Task.sleep(nanoseconds: 50_000_000)
     }
     throw AutomationError.verificationFailed
     } catch let error as AutomationError {
-        throw BrowserAttemptFailure(reason: error, stage: stage, existingWindows: existingCount, newWindows: newCount)
+        throw BrowserAttemptFailure(reason: error, stage: stage, existingWindows: existingCount, newWindows: newCount,
+                                    originAvailable: originAvailable, expectedOrigin: expectedOrigin, focused: navigationFocused)
     }
 }

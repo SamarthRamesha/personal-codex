@@ -29,6 +29,18 @@ import Foundation
     var passed = 0
     func expect(_ value: @autoclosure () -> Bool, _ message: String) { guard value() else { fatalError(message) }; passed += 1 }
     func fails(_ body: () throws -> Void) -> Bool { do { try body(); return false } catch { return true } }
+    var restoring = BrowserBaselineReadiness(began: 0)
+    expect(!restoring.ready(windowCount: 0, at: 0), "An initially empty Safari tree is not a new-window baseline")
+    expect(!restoring.ready(windowCount: 0, at: 0.5), "An empty tree must allow window restoration before Cmd-N")
+    expect(!restoring.ready(windowCount: 5, at: 0.6), "Restored windows restart the settling interval")
+    expect(restoring.ready(windowCount: 5, at: 1), "Stable restored windows form the baseline before creating one window")
+    var emptyBrowser = BrowserBaselineReadiness(began: 0)
+    expect(!emptyBrowser.ready(windowCount: 0, at: 0), "A browser with no windows is initially unready")
+    expect(emptyBrowser.ready(windowCount: 0, at: 2), "A genuinely windowless browser may create its first window after the grace period")
+    expect(!emptyBrowser.ready(windowCount: nil, at: 2.1), "A failed accessibility read is not an empty window list")
+    expect(!emptyBrowser.ready(windowCount: 0, at: 2.2), "A read failure invalidates earlier stability")
+    expect(!emptyBrowser.ready(windowCount: -1, at: 2.3), "Invalid window counts cannot establish readiness")
+    expect(!emptyBrowser.ready(windowCount: 1, at: -1), "Invalid backwards time cannot establish readiness")
     let driver = FakeDriver(); var tick: TimeInterval = 10
     let session = AutomationSession(driver: driver, now: { tick })
     let proposal = Proposal(summary: "Preview synthetic text", steps: [Step(operation: "set_text", target: "input", text: "hello"), Step(operation: "press", target: "button")], expected: Expected(target: "result", attribute: "value", equals: "Preview: hello"))
