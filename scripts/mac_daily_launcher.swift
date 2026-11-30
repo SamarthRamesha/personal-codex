@@ -38,12 +38,7 @@ import Darwin
             try files.createDirectory(at: profile, withIntermediateDirectories: false,
                                       attributes: [.posixPermissions: 0o700])
         }
-        let attributes = try files.attributesOfItem(atPath: profile.path)
-        guard attributes[.type] as? FileAttributeType == .typeDirectory,
-              attributes[.posixPermissions] as? Int == 0o700,
-              (attributes[.ownerAccountID] as? NSNumber)?.uint32Value == getuid() else {
-            throw LauncherError.message("The Daily profile must be an owner-only folder in Application Support.")
-        }
+        try validatePrivateProfile(profile.path)
 
         let path = "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         let candidates = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
@@ -133,6 +128,17 @@ enum LauncherError: LocalizedError {
     }
 }
 
+// Foundation's attributesOfItem also reads extended attributes, which can block launch on
+// a filesystem provider. Only POSIX type/owner/mode are needed; never follow a profile link.
+func validatePrivateProfile(_ path: String) throws {
+    var metadata = stat()
+    guard Darwin.lstat(path, &metadata) == 0,
+          (metadata.st_mode & mode_t(S_IFMT)) == mode_t(S_IFDIR),
+          (metadata.st_mode & mode_t(0o7777)) == mode_t(0o700), metadata.st_uid == getuid() else {
+        throw LauncherError.message("The Daily profile must be an owner-only folder in Application Support.")
+    }
+}
+
 func launcherPaths() throws -> (URL, URL) {
     guard let resources = Bundle.main.resourceURL else {
         throw LauncherError.message("Extract the complete Personal Codex Daily app before launching it.")
@@ -175,6 +181,10 @@ func extractPDF(_ path: String) throws {
 
 if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--extract-pdf" {
     do { try extractPDF(CommandLine.arguments[2]); exit(0) }
+    catch { exit(1) }
+}
+if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--check-profile" {
+    do { try validatePrivateProfile(CommandLine.arguments[2]); exit(0) }
     catch { exit(1) }
 }
 if CommandLine.arguments.dropFirst().first == "--check-layout" {

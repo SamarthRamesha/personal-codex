@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Check packaged PDFKit through the same local attachment sandbox used by chat."""
+"""Check launcher profile restrictions and packaged PDFKit through the chat sandbox."""
 from pathlib import Path
 import os
+import subprocess
 import sys
 import tempfile
 
@@ -35,6 +36,21 @@ def main():
     os.environ["PERSONAL_CODEX_PDF_HELPER"] = str(Path(sys.argv[1]).resolve(strict=True))
     with tempfile.TemporaryDirectory(prefix="personal-codex-pdf-") as directory:
         root = Path(directory).resolve()
+        profile = root / "profile"
+        profile.mkdir(mode=0o700)
+        helper = os.environ["PERSONAL_CODEX_PDF_HELPER"]
+        def accepted(path):
+            return subprocess.run([helper, "--check-profile", str(path)], timeout=5,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        assert accepted(profile), "A private real profile must be accepted"
+        profile.chmod(0o755)
+        assert not accepted(profile), "A shared-readable profile must be refused"
+        profile.chmod(0o700)
+        link = root / "profile-link"; link.symlink_to(profile, target_is_directory=True)
+        assert not accepted(link), "A symbolic-link profile must be refused"
+        plain = root / "plain"; plain.write_text("synthetic"); plain.chmod(0o700)
+        assert not accepted(plain), "A file cannot be used as a profile directory"
+        assert not accepted(root / "missing"), "A missing profile cannot pass validation"
         data = root / "private"
         data.mkdir()
         document = root / "networks.pdf"
@@ -51,7 +67,7 @@ def main():
             assert "No text was found" in str(error), str(error)
         else:
             raise AssertionError("A textless PDF was accepted as readable")
-    print("Packaged sandboxed PDF text extraction and textless-PDF refusal passed.")
+    print("Five real launcher profile checks, sandboxed PDF extraction and textless-PDF refusal passed.")
 
 
 if __name__ == "__main__":

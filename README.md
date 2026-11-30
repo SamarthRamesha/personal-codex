@@ -4,9 +4,9 @@
 
 A private AI assistant for your Mac. Chat with an installed Ollama model, study local files, and review changes to coding projects. Your conversations stay available after you quit.
 
-**Mac + JARVIS:** real CPU inference now works on the owner's server through verified SSH, alongside the Mac's local Ollama. The new integration adds model discovery, streamed answers, saved computer attribution and guarded Mac fallback. The server runtime is currently temporary across reboots; see [connection, evidence and limits](docs/JARVIS_CONNECTION.md).
+**Mac + JARVIS:** real CPU inference now works on the owner's server through verified SSH, alongside the Mac's local Ollama. The integration adds automatic private reconnection, streamed answers, saved computer attribution and guarded Mac fallback, including app startup during a real model outage. The server runtime is currently temporary across reboots: the approved permanent installer is blocked by unavailable administrator authentication. See [the release guide](docs/MAC_JARVIS_RELEASE_2026_11_30.md) and [connection evidence and limits](docs/JARVIS_CONNECTION.md).
 
-**Current integration status — 30 November 2026:** Daily is installed on the ARM64 Mac. Actual Qwen chat, table/code/math rendering, follow-up context and all 12 native automation/OCR fixture checks passed with owner-approved permissions. Packaged study/coding, restart, attachment isolation and recovery checks also passed. Safari navigation can succeed while page verification fails; its repair and broader GUI acceptance remain open. [Installed acceptance and limits](docs/INSTALLATION_ACCEPTANCE_2026_11_30.md) · [Earlier repair evidence](docs/DAILY_ACCEPTANCE.md)
+**Current integration status — 30 November 2026:** Daily is installed on the ARM64 Mac. Actual Qwen chat, table/code/math rendering and follow-up context passed. The original preserved Daily passed 12 native automation/OCR checks; the separate combined app has its own acceptance and permission status in the release guide. Packaged study/coding, restart, attachment isolation and recovery checks also passed. Safari navigation can succeed while page verification fails; its repair and broader GUI acceptance remain open. [Installed acceptance and limits](docs/INSTALLATION_ACCEPTANCE_2026_11_30.md) · [Earlier repair evidence](docs/DAILY_ACCEPTANCE.md)
 
 ## Start here
 
@@ -30,7 +30,7 @@ A private AI assistant for your Mac. Chat with an installed Ollama model, study 
 | Dependencies | Review exact locked npm packages, confirm downloads, install with lifecycle scripts disabled |
 | Development preview | Review a declared plain-Node entry; start/stop one owned loopback listener |
 | Local inference | Existing Ollama models; no silent cloud fallback or automatic model downloads |
-| Home-server backend | Worker protocol and restricted deployment profile implemented; actual JARVIS installation pending |
+| Private JARVIS inference | Real SSH-connected light model, automatic discovery, attribution and guarded Mac fallback; permanent server startup blocked by administrator authentication |
 
 Mac actions currently open destinations. They do **not** click through arbitrary applications, read your screen, type into other apps, run arbitrary system commands or autonomously operate every Mac workflow. The separate [Mac automation preview](docs/MAC_AUTOMATION.md) now implements bounded native controls and local plan review, but real UI acceptance is still pending. Those capabilities are not implied by the opening panel.
 
