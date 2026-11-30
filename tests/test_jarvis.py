@@ -252,7 +252,7 @@ class PeerHttpTests(unittest.TestCase):
             store=fixture.store;local_model=network_policy.offline_models()[0]
             inventory=patch.dict(os.environ,{'PERSONAL_CODEX_INSTALLED_OFFLINE_MODELS':local_model+',gemma3:1b',
                 'PERSONAL_CODEX_OFFLINE_MODELS':'gemma3:1b'})
-            inventory.start();self.addCleanup(inventory.stop)
+            inventory.start()
             store.write('UPDATE providers SET model=? WHERE id=?',(local_model,fixture.provider_id))
             store.write('INSERT INTO providers (id,kind,endpoint,model,secret_ref,created_at) VALUES (?,?,?,?,?,?)',
                         ('aaa-small-model','ollama',network_policy.OLLAMA_ENDPOINT,'gemma3:1b','',0))
@@ -278,4 +278,6 @@ class PeerHttpTests(unittest.TestCase):
                 else:
                     self.assertEqual(result['status'],'error');self.assertEqual(calls,['jarvis'])
                 self.assertTrue(conversations.drain())
-        finally:fixture.tearDown()
+        finally:
+            if 'inventory' in locals():inventory.stop()
+            fixture.tearDown()
