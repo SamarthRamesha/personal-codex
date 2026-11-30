@@ -200,6 +200,8 @@ class PeerHttpTests(unittest.TestCase):
             private=server.DATA/'jarvis-connection.json'
             private.write_text(json.dumps(payload));private.chmod(0o600)
             self.assertTrue(post('/api/jarvis/connect-saved',{'confirm':True})['connected'])
+            post('/api/jarvis/connect-saved',{'confirm':True,'auto_fallback':False})
+            self.assertFalse(jarvis.fallback_enabled({'endpoint':ADDRESS}))
             private.chmod(0o644)
             with self.assertRaises(urllib.error.HTTPError) as rejected:post('/api/jarvis/connect-saved',{'confirm':True})
             self.assertEqual(rejected.exception.code,409)

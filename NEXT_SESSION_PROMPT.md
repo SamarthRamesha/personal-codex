@@ -1,3 +1,15 @@
+# Latest priority checkpoint — real JARVIS integration, 30 November 2026
+
+This supersedes older Safari-first and read-only-JARVIS notes below. Do not repeat the full audit. The owner approved a temporary user-local deployment: official llama.cpp CPU b12857 + official Qwen2.5-0.5B-Instruct Q4_K_M run under the existing ordinary SSH user, only inside `/var/tmp/Personal-Codex`, loopback8792, two inference threads, one request slot, 2048 context, nice10, 4GiB address-space ceiling. No sudo/Docker/networking/family-service changes. **The directory is RAM-backed and disappears on reboot. Permanent protected storage/autostart remains unapproved.**
+
+The existing SSH identity is now `~/.ssh/personal_codex_jarvis_2026`. The app uses strict verified SSH stdio forwarding with no remote shell or Mac listener. Dedicated inference credentials live outside Git in private owner files; never print or publish them. HTTPS alternative remains simulated only. Do not change keys, agents, TCC, Gatekeeper, family containers or main.
+
+Real model → streamed conversation → client-only simulated outage → actual Mac Qwen3.5 9B automatic fallback → restored real server → database reopen passed ten API checks, including the packaged backend. Actual installed GUI passed saved connection/model selection/streaming/computer attribution/measurements, clean quit, saved-chat reopen, reconnect and follow-up **56→112**. Installed app: `~/Applications/Personal Codex JARVIS.app`; original Daily and approved Preview unchanged. Source checkpoint0c21e3d passed all hosted CI jobs; later small reconnect fixes are in the current branch. Read docs/JARVIS_CONNECTION.md and current CI before further work.
+
+Private evidence/artifacts: original task output `outputs/jarvis-live-2026-11-30/` (contains credentials, synthetic profiles and an owner DB backup: NEVER commit/archive this whole directory). `release-0c21e3d/` contains the signed ARM64/source archives and checksums for the accepted checkpoint. Newer release receipts supersede that directory when present. Preserve all old receipts and failures.
+
+Priority remaining: durable protected JARVIS storage and approved startup/recovery; broader model quality/long-context acceptance; background server indexing/retrieval assignment. Keep Mac local default. Safari source repair preserved at cb6006b (67 in-memory checks), final real browser acceptance pending; do not spend the remaining budget on it ahead of the two-computer system. New app automation permissions may need owner approval; old Daily's twelve real native/OCR checks remain the accepted baseline. Never read/edit/stage `personal-codex-diagnostic.txt` or touch untracked `docs/calculator-test/`.
+
 # Continue Personal Codex Daily safely
 
 ## Latest installed-Mac checkpoint — Safari first

@@ -1703,7 +1703,10 @@ class App(SimpleHTTPRequestHandler):
                     jarvis.forget()
                     return self.json({'disconnected':True,'local_models_preserved':True})
                 if route.endswith('/connect-saved'):
-                    if data != {'confirm':True}: raise ValueError('Confirm the saved private connection')
+                    if (set(data)-{'confirm','auto_fallback'} or data.get('confirm') is not True
+                            or not isinstance(data.get('auto_fallback',True),bool)):
+                        raise ValueError('Confirm the saved private connection and fallback choice')
+                    saved_fallback=data.get('auto_fallback')
                     try:
                         fd=os.open(DATA/'jarvis-connection.json',os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
                         with os.fdopen(fd) as source:
@@ -1712,6 +1715,7 @@ class App(SimpleHTTPRequestHandler):
                                 raise ValueError('Invalid private connection file')
                             data=json.load(source,object_pairs_hook=security.unique_json_object)
                             if not isinstance(data,dict): raise ValueError('Invalid private connection file')
+                            if saved_fallback is not None:data['auto_fallback']=saved_fallback
                     except (OSError,ValueError):
                         return self.json({'error':'No valid saved private JARVIS connection is available'},409)
                 if (set(data)-{'endpoint','token','confirm','auto_fallback'} or not {'endpoint','token','confirm'}.issubset(data)

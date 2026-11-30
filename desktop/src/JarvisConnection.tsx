@@ -23,7 +23,7 @@ export function JarvisConnection({refresh}:{refresh:()=>Promise<unknown>}) {
     <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>Allow selected conversations and attached study excerpts to be sent to this private computer.</label>
     <label><input type="checkbox" checked={fallback} onChange={e=>setFallback(e.target.checked)}/>Use a Mac model if JARVIS is unreachable before any answer starts. Partial answers are never combined.</label>
     <div className="button-row"><button disabled={busy||!consent||!token} onClick={connect}>Connect JARVIS</button>
-      <button disabled={busy||!consent} onClick={async()=>{setBusy(true);try{const result=await api<{models:string[]}>('/api/jarvis/connect-saved','POST',{confirm:true});setNote(`Connected to saved JARVIS: ${result.models.join(', ')}. Mac fallback remains available.`);await refresh();}catch(error){setNote(String(error));}finally{setBusy(false);}}}>Connect saved JARVIS</button>
+      <button disabled={busy||!consent} onClick={async()=>{setBusy(true);try{const result=await api<{models:string[]}>('/api/jarvis/connect-saved','POST',{confirm:true,auto_fallback:fallback});setNote(`Connected to saved JARVIS: ${result.models.join(', ')}. Mac fallback remains available.`);await refresh();}catch(error){setNote(String(error));}finally{setBusy(false);}}}>Connect saved JARVIS</button>
       <button disabled={busy} onClick={async()=>{setBusy(true);try{await api('/api/jarvis/disconnect','POST',{});setToken('');setNote('Disconnected. Select a Mac provider to continue locally.');}catch(error){setNote(String(error));}finally{setBusy(false);}}}>Disconnect JARVIS</button></div>
     <p role="status" className="muted small">{note}</p>
   </section>;

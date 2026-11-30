@@ -40,3 +40,13 @@ Read the newest final handoff for GUI, outage/reconnection, packaged-release and
 The real API roundtrip subsequently passed ten checks: JARVIS answer → simulated outage only in the test client → actual Mac Qwen3.5 9B fallback → real JARVIS answer after reconnection → database close/reopen with attribution intact. The server turns took 1.387/1.397 seconds with first text at 1.185/1.220 seconds and reported 39.12/38.75 tokens/s. Mac fallback took 21.689 seconds, including an 18.340-second model load, and reported 8.75 tokens/s. These are different-size models and warm/cold states, so they are not a hardware ranking. The small server model is accepted for chat; native coding tasks require a Mac coding provider.
 
 Reproduce the API scenario with `scripts/jarvis_acceptance.py`, supplying the approved private address, private token-file path, exact server model and a **new** output directory. `--daily` selects the packaged backend. The script never opens an owner database or stops server/family services. Its outage injection is explicitly simulated; its model replies and persisted API streams are real.
+
+## Installed desktop acceptance
+
+The separate app is installed at `~/Applications/Personal Codex JARVIS.app`. The previous Personal Codex Daily and approved Automation Preview were preserved. The primary owner database was not edited during this installation; a fresh consistent backup and a separate owner-only saved connection file were created outside Git.
+
+Actual GUI checks passed on the owner's Mac using a disposable profile: connect saved JARVIS, discover/select its real model, observe the responding state and streamed answer, display `JARVIS` attribution and inference measurements, quit cleanly, reopen the saved conversation, reconnect without entering a credential, and ask a context-dependent follow-up. The answers were **56 → 112**. The first GUI call took 0.65 seconds, first text 0.44 seconds, with a reported 39.23 tokens/s. The installed follow-up took about 0.7 seconds.
+
+This caught and repaired a real packaged-launch failure: the Python launcher discarded `SSH_AUTH_SOCK` after the native launcher passed it through. The private workstation now preserves that existing agent metadata; coding subprocesses still use their separate clean environment. No key was unlocked, agent started or macOS permission changed by this repair.
+
+The working installation checkpoint `0c21e3d` passed all hosted backend/frontend/native CI jobs. Subsequent reconnect fixes clear stale connection errors, refresh the selected model catalogue, and honor the saved-connect fallback checkbox; consult the latest integration commit and its CI for that final update.
