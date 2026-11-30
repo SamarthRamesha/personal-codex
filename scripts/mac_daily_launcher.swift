@@ -20,7 +20,20 @@ import Darwin
         let (runtime, app) = try launcherPaths()
         let support = try files.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                    appropriateFor: nil, create: true)
-        let profile = support.appendingPathComponent("Personal Codex Daily", isDirectory: true)
+        let environment = ProcessInfo.processInfo.environment
+        let profile: URL
+        if let isolated = environment["PERSONAL_CODEX_DAILY_DATA_DIR"] {
+            guard isolated.hasPrefix("/") else {
+                throw LauncherError.message("The explicit Daily data directory must be an absolute path.")
+            }
+            profile = URL(fileURLWithPath: isolated, isDirectory: true)
+        } else {
+            profile = support.appendingPathComponent("Personal Codex Daily", isDirectory: true)
+        }
+        let port = environment["PERSONAL_CODEX_DAILY_PORT"] ?? "8787"
+        guard let number = Int(port), (1024...65535).contains(number) else {
+            throw LauncherError.message("The explicit Daily port must be between 1024 and 65535.")
+        }
         if !files.fileExists(atPath: profile.path) {
             try files.createDirectory(at: profile, withIntermediateDirectories: false,
                                       attributes: [.posixPermissions: 0o700])
@@ -46,14 +59,17 @@ import Darwin
         let output = try FileHandle(forWritingTo: logURL)
         let child = Process()
         child.executableURL = URL(fileURLWithPath: python)
-        child.arguments = ["-I", runtime.appendingPathComponent("scripts/offline_workstation.py").path,
-                           "--auto-ollama", "--app", app.path, "--data-dir", profile.path]
+        child.arguments = ["-I", "-B", runtime.appendingPathComponent("scripts/offline_workstation.py").path,
+                           "--auto-ollama", "--app", app.path, "--data-dir", profile.path, "--backend-port", port]
         child.currentDirectoryURL = runtime
         guard let executable = Bundle.main.executableURL else {
             throw LauncherError.message("The Daily launcher executable is unavailable.")
         }
         child.environment = ["HOME": files.homeDirectoryForCurrentUser.path, "PATH": path, "LANG": "en_US.UTF-8",
                              "PERSONAL_CODEX_PDF_HELPER": executable.path]
+        for key in ["SSL_CERT_FILE", "SSL_CERT_DIR"] {
+            if let value = environment[key] { child.environment?[key] = value }
+        }
         child.standardOutput = output
         child.standardError = output
         child.terminationHandler = { [weak self] ended in
@@ -77,6 +93,15 @@ import Darwin
         }
         try child.run()
         process = child
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard let (_, target) = try? launcherPaths() else { return false }
+        for running in NSRunningApplication.runningApplications(withBundleIdentifier: "local.personalcodex.desktop")
+            where running.bundleURL?.standardizedFileURL == target.standardizedFileURL {
+            running.activate(options: [.activateAllWindows])
+        }
+        return false
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

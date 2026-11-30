@@ -31,6 +31,7 @@ class LauncherOwnershipTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'exited'):launcher.main()
             self.assertEqual(start.call_count,1)
             self.assertTrue(start.call_args.args[0][-1].endswith('app/server.py'))
+            self.assertIn('-B', start.call_args.args[0])
             self.assertEqual(start.call_args.kwargs['env'].get('SSL_CERT_FILE'),'/synthetic/trust/ca.pem')
             self.assertNotIn('HTTPS_PROXY',start.call_args.kwargs['env'])
             backend.terminate.assert_not_called();backend.kill.assert_not_called()
@@ -39,7 +40,7 @@ class LauncherOwnershipTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             data=Path(folder);(data/'owner.token').write_text('synthetic-launcher-token-00000000000')
             backend=MagicMock();backend.poll.return_value=0
-            argv=['launcher','--reuse-ollama','--backend-only','--model','llama3.2:3b','--data-dir',folder]
+            argv=['launcher','--reuse-ollama','--backend-only','--model','llama3.2:3b','--data-dir',folder,'--backend-port','18791']
             with patch.object(launcher.sys,'platform','darwin'),patch.object(launcher.sys,'argv',argv), \
                  patch.object(launcher.shutil,'which',return_value='/trusted/ollama'), \
                  patch.object(launcher,'require_free_ports'),patch.object(launcher,'wait_ready'), \
@@ -47,6 +48,7 @@ class LauncherOwnershipTests(unittest.TestCase):
                  patch.object(launcher.subprocess,'Popen',return_value=backend) as start:
                 with self.assertRaisesRegex(RuntimeError,'exited'):launcher.main()
             env=start.call_args.kwargs['env']
+            self.assertEqual(env['PERSONAL_CODEX_PORT'],'18791')
             self.assertEqual(env['PERSONAL_CODEX_OFFLINE_MODEL'],'llama3.2:3b')
             self.assertEqual(env['PERSONAL_CODEX_INSTALLED_OFFLINE_MODELS'],'llama3.2:3b')
             self.assertEqual(env['PERSONAL_CODEX_OFFLINE_MODELS'],'llama3.2:3b')

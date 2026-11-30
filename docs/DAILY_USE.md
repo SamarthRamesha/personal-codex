@@ -28,3 +28,11 @@ bash scripts/package_mac_daily.sh \
 If launch fails, read the on-screen error or choose **Show Log in Finder**. If Ollama reports a model error, try another installed model. For a backup, use **Settings & connection → Create verified database snapshot**. That snapshot covers the database, including conversation attachments. For project files and full recovery, see the [recovery guide](RECOVERY.md).
 
 To roll back, quit the candidate and reopen the previous app with its original launcher and profile. Keep the Daily profile and any older profile in place. Restore snapshots into a separate location.
+
+## Candidate integrity and isolated checks
+
+New Daily candidates suppress Python bytecode writes inside their signed runtime. Earlier builds could pass the initial signature check and then fail it after launch because cache files were added. Keep an older working copy/profile intact and test a fresh candidate separately; do not remove files or re-sign the working app as a workaround. Hosted acceptance now checks the signature after backend use as well as before launch.
+
+For developer acceptance alongside an existing Daily instance, the launcher accepts explicit `PERSONAL_CODEX_DAILY_DATA_DIR` (absolute, owner-only directory) and `PERSONAL_CODEX_DAILY_PORT` (1024–65535) environment settings. Its normal double-click defaults remain unchanged. The source launcher also accepts `--backend-port`. Never point a test at the owner's existing profile or stop another listener.
+
+DOCX/PPTX extraction preserves common Office Math fractions, powers, subscripts and roots in readable text. Unsupported equation structures are marked “equation requires visual review”; compare these with the original slide or document. This is not complete Office equation or layout fidelity.

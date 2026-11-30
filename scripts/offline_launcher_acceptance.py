@@ -113,7 +113,7 @@ server.serve_forever()
         profile = root / "profile"
         with (root / "launcher.log").open("w+b") as log:
             process = subprocess.Popen(
-                [sys.executable, "-I", str(script),
+                [sys.executable, "-I", "-B", str(script),
                  "--backend-only", "--auto-ollama", "--data-dir", str(profile)],
                 env={**os.environ, "PATH": f"{root}{os.pathsep}{os.environ['PATH']}"},
                 cwd=root, stdout=log, stderr=subprocess.STDOUT,
@@ -160,6 +160,9 @@ server.serve_forever()
                     raise AssertionError(f"Owned listener on port {port} did not stop")
             except ConnectionRefusedError:
                 pass
+    if args.daily:
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", str(args.daily)], check=True)
+        assert not list(runtime.rglob("__pycache__")), "Packaged runtime wrote bytecode into its signed bundle"
     print(f"Runtime under test: {'bundled Daily' if args.daily else 'source'}")
     print("Offline launcher started the private backend, streamed and persisted a scripted answer, and stopped both listeners.")
 

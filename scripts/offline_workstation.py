@@ -19,6 +19,8 @@ import sys
 import tempfile
 import time
 
+sys.dont_write_bytecode = True  # Bundled runtime is signed and must remain immutable.
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from app import network_policy
@@ -86,8 +88,8 @@ def wait_ready(process, port, route, timeout=15):
     raise RuntimeError(f"Service on port {port} did not become ready within {timeout}s: {last_error}")
 
 
-def require_free_ports(*, reuse_ollama=False):
-    for port in ((BACKEND_PORT,) if reuse_ollama else (OLLAMA_PORT, BACKEND_PORT)):
+def require_free_ports(*, reuse_ollama=False, backend_port=BACKEND_PORT):
+    for port in ((backend_port,) if reuse_ollama else (OLLAMA_PORT, backend_port)):
         for address in ("127.0.0.1", "::1"):
             try:
                 with socket.create_connection((address, port), timeout=1):
@@ -118,7 +120,7 @@ def listening(port):
     return False
 
 
-def doctor(data, app, model=None, *, backend_only=False, reuse_ollama=False):
+def doctor(data, app, model=None, *, backend_only=False, reuse_ollama=False, backend_port=BACKEND_PORT):
     """Read-only launch readiness. Starts no service and changes no permission."""
     checks = []
 
@@ -171,9 +173,9 @@ def doctor(data, app, model=None, *, backend_only=False, reuse_ollama=False):
     if reuse_ollama and not ollama_busy:
         add("reuse-ollama", "fail", "--reuse-ollama was given but nothing is serving on port 11434",
             "Open Ollama first, or drop --reuse-ollama so the launcher starts it.")
-    backend_busy = listening(BACKEND_PORT)
-    add("backend-port", "fail" if backend_busy else "ok", f"port {BACKEND_PORT} is {'in use' if backend_busy else 'free'}",
-        "Quit the process using port 8787; it is probably a previous backend." if backend_busy else "")
+    backend_busy = listening(backend_port)
+    add("backend-port", "fail" if backend_busy else "ok", f"port {backend_port} is {'in use' if backend_busy else 'free'}",
+        "Choose another --backend-port or defer testing; do not stop an unrelated service." if backend_busy else "")
 
     installed = None
     read_error = None
@@ -241,10 +243,13 @@ def main():
     parser.add_argument("--project-root", type=Path, help="existing directory dedicated to the hackathon repositories")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data/offline")
     parser.add_argument("--app", type=Path, default=DEFAULT_APP)
+    parser.add_argument("--backend-port", type=int, default=BACKEND_PORT, help="owned IPv4 loopback backend port (1024–65535)")
     parser.add_argument("--backend-only", action="store_true", help="keep the loopback services running without launching the UI")
     parser.add_argument("--doctor", action="store_true", help="check launch readiness without starting a service")
     parser.add_argument("--json", action="store_true", help="print the --doctor report as JSON")
     args = parser.parse_args()
+    if not 1024 <= args.backend_port <= 65535:
+        parser.error("--backend-port must be between 1024 and 65535")
     if args.json and not args.doctor:
         parser.error("--json can only be used with --doctor")
     if args.model:
@@ -257,7 +262,7 @@ def main():
     if args.doctor:
         return print_doctor(doctor(args.data_dir.expanduser().absolute(),
                                    (args.app or DEFAULT_APP).expanduser().absolute(), args.model,
-                                   backend_only=args.backend_only, reuse_ollama=args.reuse_ollama),
+                                   backend_only=args.backend_only, reuse_ollama=args.reuse_ollama, backend_port=args.backend_port),
                             as_json=args.json)
 
     if sys.platform != "darwin":
@@ -281,13 +286,13 @@ def main():
     else:
         projects = data / "projects"
         private_dir(projects)
-    require_free_ports(reuse_ollama=args.reuse_ollama)
+    require_free_ports(reuse_ollama=args.reuse_ollama, backend_port=args.backend_port)
 
     # Reuse the existing token creation path. Neither the token nor its contents go in an argument,
     # subprocess environment, browser storage, or this launcher's output.
     token = data / "owner.token"
     if not os.path.lexists(token):
-        subprocess.run([sys.executable, str(ROOT / "scripts/private_backend.py"), "--create-token", str(token)], check=True)
+        subprocess.run([sys.executable, "-B", str(ROOT / "scripts/private_backend.py"), "--create-token", str(token)], check=True)
     session = Path(tempfile.mkdtemp(prefix="session-", dir=data))
     print(f"Offline service logs: {session}", flush=True)
 
@@ -324,25 +329,26 @@ def main():
         inventory = [name for name in dict.fromkeys((model, *names))]
         with (session / "backend.log").open("xb") as log:
             backend = subprocess.Popen(
-                [sys.executable, "-u", str(ROOT / "app/server.py")], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                [sys.executable, "-B", "-u", str(ROOT / "app/server.py")], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                 env={**env, "PERSONAL_CODEX_INFERENCE_POLICY": "offline", "PERSONAL_CODEX_HOST": "127.0.0.1",
-                     "PERSONAL_CODEX_DATA": str(data), "PERSONAL_CODEX_TOKEN_FILE": str(token),
+                     "PERSONAL_CODEX_PORT": str(args.backend_port), "PERSONAL_CODEX_DATA": str(data), "PERSONAL_CODEX_TOKEN_FILE": str(token),
                      "PERSONAL_CODEX_PROJECT_ROOTS": str(projects), "PERSONAL_CODEX_OFFLINE_MODEL": model,
                      "PERSONAL_CODEX_INSTALLED_OFFLINE_MODELS": ",".join(inventory),
                      "PERSONAL_CODEX_OFFLINE_MODELS": ",".join(name for name in inventory if name not in network_policy.OFFLINE_MODELS),
                      "PERSONAL_CODEX_MAX_CONTEXT_BYTES": "12000", "PERSONAL_CODEX_NATIVE_GRANT": native_grant},
             )
         processes.append(backend)
-        wait_ready(backend, BACKEND_PORT, "/api/health", timeout=30)
+        wait_ready(backend, args.backend_port, "/api/health", timeout=30)
 
-        print(f"Personal Codex offline at http://127.0.0.1:8787, default {model}", flush=True)
+        print(f"Personal Codex offline at http://127.0.0.1:{args.backend_port}, default {model}", flush=True)
         print(f"Project root: {projects}", flush=True)
         if args.backend_only:
             while (daemon is None or daemon.poll() is None) and backend.poll() is None:
                 time.sleep(0.5)
             raise RuntimeError("A managed offline service exited")
         gui = subprocess.Popen([str(app)], cwd=app.parent, env={**env, "PERSONAL_CODEX_OFFLINE_TOKEN_FILE": str(token),
-                                                          "PERSONAL_CODEX_NATIVE_GRANT": native_grant})
+                                                          "PERSONAL_CODEX_NATIVE_GRANT": native_grant,
+                                                          "PERSONAL_CODEX_OFFLINE_PORT": str(args.backend_port)})
         processes.append(gui)
         while gui.poll() is None:
             if (daemon is not None and daemon.poll() is not None) or backend.poll() is not None:

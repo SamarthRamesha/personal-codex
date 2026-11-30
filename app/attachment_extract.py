@@ -78,6 +78,51 @@ def presentation_order(archive, names):
     return ordered
 
 
+MATH_NAMESPACES = {"http://schemas.openxmlformats.org/officeDocument/2006/math",
+                   "http://purl.oclc.org/ooxml/officeDocument/math"}
+
+
+def equation_text(element, depth=0):
+    """Keep supported Office Math structure; never silently flatten unknown equations."""
+    if depth > 64:
+        raise ValueError("Equation nesting exceeds the extraction limit")
+    name = local_name(element.tag)
+    namespace = element.tag[1:].split("}", 1)[0] if element.tag.startswith("{") else ""
+    if namespace in MATH_NAMESPACES:
+        def part(key):
+            child = next((item for item in element if local_name(item.tag) == key), None)
+            return equation_text(child, depth + 1) if child is not None else ""
+        if name.endswith("Pr"):
+            return ""
+        if name == "f":
+            return f"({part('num')})/({part('den')})"
+        if name == "sSup":
+            return f"({part('e')})^({part('sup')})"
+        if name == "sSub":
+            return f"({part('e')})_({part('sub')})"
+        if name == "sSubSup":
+            return f"({part('e')})_({part('sub')})^({part('sup')})"
+        if name == "rad":
+            degree = part("deg")
+            return f"root[{degree}]({part('e')})" if degree else f"sqrt({part('e')})"
+        if name not in {"oMath", "oMathPara", "r", "t", "e", "num", "den", "sub", "sup", "deg"}:
+            return "[equation requires visual review]"
+    if name == "t":
+        return element.text or ""
+    return "".join(equation_text(child, depth + 1) for child in element)
+
+
+def office_text_parts(element):
+    namespace = element.tag[1:].split("}", 1)[0] if element.tag.startswith("{") else ""
+    if namespace in MATH_NAMESPACES and local_name(element.tag) in {"oMath", "oMathPara"}:
+        yield equation_text(element)
+    elif local_name(element.tag) == "t":
+        yield element.text or ""
+    else:
+        for child in element:
+            yield from office_text_parts(child)
+
+
 def office(path):
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
@@ -85,12 +130,12 @@ def office(path):
             raise ValueError("Office archive has too many or duplicate entries")
         if path.suffix.lower() == ".docx":
             doc = xml(archive, "word/document.xml")
-            paragraphs = ("".join(str(t.text or "") for t in nodes(p, "t")) for p in nodes(doc, "p"))
+            paragraphs = ("".join(office_text_parts(p)) for p in nodes(doc, "p"))
             return "\n".join(line for line in paragraphs if line)[:MAX_TEXT]
         if path.suffix.lower() == ".pptx":
             slides = presentation_order(archive, set(names))
             return labeled_excerpt(
-                ((f"Slide {number}", "\n".join(node.text or "" for node in nodes(xml(archive, name), "t")))
+                ((f"Slide {number}", "\n".join(office_text_parts(xml(archive, name))))
                  for number, name in enumerate(slides[:48], 1)),
                 omitted=len(slides) > 48,
             )

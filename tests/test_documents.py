@@ -14,7 +14,7 @@ from app import attachment_extract, attachments, conversations, documents, nativ
 
 class DocumentTests(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name).resolve()
         self.old=server.DATA,server.DB_PATH,server.STORE,server.AUTH
         server.DATA=self.root/'state';server.DB_PATH=server.DATA/'test.db';server.STORE=server.Store()
         self.store=server.STORE;server.AUTH=security.OwnerAuth('synthetic-documents-owner-00000000000')
