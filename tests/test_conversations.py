@@ -329,6 +329,17 @@ class ConversationStoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'not installed'):
                 conversations.resolve_provider(self.store,row,None)
 
+    def test_explicit_provider_switch_does_not_reuse_the_old_models_override(self):
+        row = self.conversation(model="fixture:1b")
+        self.store.write("INSERT INTO providers (id,kind,endpoint,model,secret_ref,cloud_allowed,enabled,created_at) "
+                         "VALUES (?,?,?,?,?,?,?,?)", ("new-local-model", "ollama", "http://127.0.0.1:11434", "fixture:2b", "", 0, 1, server.now()))
+        with patch.object(conversations.network_policy, 'offline_only', return_value=True), \
+             patch.object(conversations.network_policy, 'require_provider'):
+            selected = conversations.resolve_provider(self.store, row, "new-local-model")
+            self.assertEqual(selected['model'], 'fixture:2b')
+            with self.assertRaisesRegex(ValueError, 'Switch models'):
+                conversations.resolve_provider(self.store, {**row, 'model':'not-approved'}, self.provider_id)
+
     def test_cloud_chat_cannot_create_its_own_network_approval(self):
         row = self.conversation()
         provider = self.store.one("SELECT * FROM providers WHERE id=?", (self.provider_id,))

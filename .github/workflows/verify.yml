@@ -108,6 +108,12 @@ jobs:
             "$RUNNER_TEMP/Personal Codex Daily.app"
           bash scripts/report_ci_failure.sh "Packaged Daily PDF sandbox" python3 scripts/mac_pdf_acceptance.py \
             "$RUNNER_TEMP/Personal Codex Daily.app/Contents/MacOS/personal-codex-daily"
+      - name: Packaged study formats, isolation, snapshots and restart
+        if: github.ref == 'refs/heads/personal-codex/codex-integration'
+        run: |
+          python3 -B scripts/daily_study_acceptance.py \
+            --daily "$RUNNER_TEMP/Personal Codex Daily.app" \
+            --output "$RUNNER_TEMP/daily-study-acceptance"
       - name: Archive the integration candidate
         if: github.ref == 'refs/heads/personal-codex/codex-integration'
         working-directory: desktop
@@ -136,6 +142,7 @@ jobs:
             ${{ runner.temp }}/Personal-Codex-Daily.zip
             ${{ runner.temp }}/Personal-Codex-macOS.sha256
             ${{ runner.temp }}/Personal-Codex-source.zip
+            ${{ runner.temp }}/daily-study-acceptance/evidence.json
             ${{ runner.temp }}/personal-codex-calculator/evidence.json
             ${{ runner.temp }}/personal-codex-cancel-resume/evidence.json
           if-no-files-found: error

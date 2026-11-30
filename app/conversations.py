@@ -211,7 +211,10 @@ def resolve_provider(store, conversation: dict, provider_id: str | None) -> dict
     network_policy.require_provider(provider)
     if not provider["enabled"]:
         raise ValueError("provider is disabled")
-    requested = conversation.get("model") or provider["model"]
+    # A new explicit provider carries its own model. The saved override belongs
+    # to the previous provider and must not make a legitimate switch fail.
+    switching = provider_id is not None and provider_id != conversation.get("provider_id")
+    requested = provider["model"] if switching else conversation.get("model") or provider["model"]
     if requested != provider["model"]:
         if network_policy.offline_only():
             raise ValueError("Switch models by selecting the corresponding offline Ollama provider")

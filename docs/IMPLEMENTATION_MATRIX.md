@@ -1,6 +1,6 @@
 # Current implementation and remaining work
 
-Updated 28 November 2026. See [current acceptance and limits](PRODUCT_COMPLETION.md).
+Updated 30 November 2026. Latest [Daily acceptance matrix](DAILY_ACCEPTANCE.md) supersedes older checkpoint counts below. See [current acceptance and limits](PRODUCT_COMPLETION.md).
 
 | Area | Implemented and checked | Remaining |
 |---|---|---|

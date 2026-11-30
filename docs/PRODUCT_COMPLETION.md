@@ -1,5 +1,7 @@
 # Product completion inventory
 
+Latest checkpoint: [30 November Daily acceptance](DAILY_ACCEPTANCE.md) supersedes the test counts and partial acceptance statuses below. It includes 27 packaged/live study checks, 12 process lifecycle checks, ten encrypted recovery checks and 534 backend regressions. Full native automation/Safari/visual acceptance remains pending.
+
 Updated 28 November 2026 from the resumed integration worktree on the owner's ARM64 Mac. Integration CI [#131](https://github.com/SamarthRamesha/personal-codex/actions/runs/46149049161), [#128](https://github.com/SamarthRamesha/personal-codex/actions/runs/46146932344) and [#129](https://github.com/SamarthRamesha/personal-codex/actions/runs/46147661571) passed backend, frontend and native jobs. These are integration candidates; stable main has not been merged, reset or repaired by this session.
 
 ## Everyday assistant checkpoint

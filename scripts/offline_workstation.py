@@ -245,9 +245,13 @@ def main():
     parser.add_argument("--app", type=Path, default=DEFAULT_APP)
     parser.add_argument("--backend-port", type=int, default=BACKEND_PORT, help="owned IPv4 loopback backend port (1024–65535)")
     parser.add_argument("--backend-only", action="store_true", help="keep the loopback services running without launching the UI")
+    parser.add_argument("--parent-pid", type=int, help="Daily launcher parent identity; stop owned services if it exits")
     parser.add_argument("--doctor", action="store_true", help="check launch readiness without starting a service")
     parser.add_argument("--json", action="store_true", help="print the --doctor report as JSON")
     args = parser.parse_args()
+    parent = args.parent_pid
+    if parent is not None and (parent < 1 or os.getppid() != parent):
+        raise RuntimeError("Daily launcher exited before startup; no services were started")
     if not 1024 <= args.backend_port <= 65535:
         parser.error("--backend-port must be between 1024 and 65535")
     if args.json and not args.doctor:
@@ -344,6 +348,8 @@ def main():
         print(f"Project root: {projects}", flush=True)
         if args.backend_only:
             while (daemon is None or daemon.poll() is None) and backend.poll() is None:
+                if parent is not None and os.getppid() != parent:
+                    raise RuntimeError("Daily launcher exited; stopping only its owned services")
                 time.sleep(0.5)
             raise RuntimeError("A managed offline service exited")
         gui = subprocess.Popen([str(app)], cwd=app.parent, env={**env, "PERSONAL_CODEX_OFFLINE_TOKEN_FILE": str(token),
@@ -351,6 +357,8 @@ def main():
                                                           "PERSONAL_CODEX_OFFLINE_PORT": str(args.backend_port)})
         processes.append(gui)
         while gui.poll() is None:
+            if parent is not None and os.getppid() != parent:
+                raise RuntimeError("Daily launcher exited; stopping only its owned services")
             if (daemon is not None and daemon.poll() is not None) or backend.poll() is not None:
                 raise RuntimeError("A managed offline service exited")
             time.sleep(0.5)

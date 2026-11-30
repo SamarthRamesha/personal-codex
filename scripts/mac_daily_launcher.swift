@@ -60,7 +60,7 @@ import Darwin
         let child = Process()
         child.executableURL = URL(fileURLWithPath: python)
         child.arguments = ["-I", "-B", runtime.appendingPathComponent("scripts/offline_workstation.py").path,
-                           "--auto-ollama", "--app", app.path, "--data-dir", profile.path, "--backend-port", port]
+                           "--auto-ollama", "--parent-pid", String(ProcessInfo.processInfo.processIdentifier), "--app", app.path, "--data-dir", profile.path, "--backend-port", port]
         child.currentDirectoryURL = runtime
         guard let executable = Bundle.main.executableURL else {
             throw LauncherError.message("The Daily launcher executable is unavailable.")

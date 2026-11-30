@@ -4,7 +4,7 @@
 
 A private AI assistant for your Mac. Chat with an installed Ollama model, study local files, and review changes to coding projects. Your conversations stay available after you quit.
 
-**Current integration status — 28 November 2026:** real local-model coding and a supplied-baseline web calculator passed on the ARM64 Mac. Reviewed locked npm installation, owned plain-Node previews and isolated desktop chat have direct acceptance evidence. General Mac automation, broader framework support, JARVIS deployment and notarized distribution still have open gates. Stable main has not been changed by this debugging session. [Current evidence and limits](docs/PRODUCT_COMPLETION.md)
+**Current integration status — 30 November 2026:** the separate Daily candidate passed packaged startup/restart, real local study/coding, attachment isolation and recovery checks on the ARM64 Mac. Launch-time signature corruption, Office equation flattening, provider switching and launcher-death cleanup were repaired. Complete visual/native automation/Safari acceptance remains open. [Acceptance matrix and limits](docs/DAILY_ACCEPTANCE.md)
 
 ## Start here
 

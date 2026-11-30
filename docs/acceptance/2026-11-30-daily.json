@@ -1,0 +1,275 @@
+{
+  "date": "2026-11-30",
+  "baseline": "dc909f682f99372bb25f9944542cc001557305cd",
+  "scope": "ARM64 Mac isolated profiles and synthetic material; existing owner Daily and approved preview preserved",
+  "capabilities": {
+    "filesystem": "PASS",
+    "authorized_isolated_launch": "PASS",
+    "desktop_inspection_input": "Initially available, later blocked by expired computer-use continuation",
+    "ollama": "PASS",
+    "synthetic_fixture_authorization": "PASS; native Accessibility/key-event permissions absent",
+    "github_ci": "PASS"
+  },
+  "backend": {
+    "discovered": 534,
+    "passed": 529,
+    "skipped": 5
+  },
+  "frontend": {
+    "passed": 103,
+    "build": "PASS"
+  },
+  "rust": {
+    "passed": 17,
+    "ignored": 1
+  },
+  "study": {
+    "scope": "packaged backend/API and sandboxed synthetic documents; not desktop UI acceptance",
+    "all_passed": true,
+    "completed": true,
+    "seconds": 46.37,
+    "checks": [
+      {
+        "name": "owner authentication",
+        "status": "PASS"
+      },
+      {
+        "name": "notes.txt sandboxed extraction",
+        "status": "PASS"
+      },
+      {
+        "name": "notes.md sandboxed extraction",
+        "status": "PASS"
+      },
+      {
+        "name": "fractions.docx sandboxed extraction",
+        "status": "PASS"
+      },
+      {
+        "name": "sampling.pptx sandboxed extraction",
+        "status": "PASS"
+      },
+      {
+        "name": "sampling.pdf sandboxed extraction",
+        "status": "PASS"
+      },
+      {
+        "name": "textless PDF honest refusal",
+        "status": "PASS"
+      },
+      {
+        "name": "later slide citation and retrieval",
+        "status": "PASS"
+      },
+      {
+        "name": "separate chat attachment isolation",
+        "status": "PASS"
+      },
+      {
+        "name": "streamed complete 1",
+        "status": "PASS"
+      },
+      {
+        "name": "grounded numeric answer and citation",
+        "status": "PASS"
+      },
+      {
+        "name": "streamed complete 2",
+        "status": "PASS"
+      },
+      {
+        "name": "contextual follow-up",
+        "status": "PASS"
+      },
+      {
+        "name": "streamed complete 3",
+        "status": "PASS"
+      },
+      {
+        "name": "streamed complete 4",
+        "status": "PASS"
+      },
+      {
+        "name": "answer feedback",
+        "status": "PASS"
+      },
+      {
+        "name": "streamed complete 5",
+        "status": "PASS"
+      },
+      {
+        "name": "installed model switch",
+        "status": "PASS"
+      },
+      {
+        "name": "streamed complete 6",
+        "status": "PASS"
+      },
+      {
+        "name": "live stop retains partial output",
+        "status": "PASS"
+      },
+      {
+        "name": "rename pin archive restore",
+        "status": "PASS"
+      },
+      {
+        "name": "nested Git repository rejection",
+        "status": "PASS"
+      },
+      {
+        "name": "verified database snapshot",
+        "status": "PASS"
+      },
+      {
+        "name": "isolated restore preserves conversations and attachments",
+        "status": "PASS"
+      },
+      {
+        "name": "attachment removal preserves original source",
+        "status": "PASS"
+      },
+      {
+        "name": "database reopen preserves chat and attachment",
+        "status": "PASS"
+      },
+      {
+        "name": "packaged runtime remains immutable",
+        "status": "PASS"
+      }
+    ],
+    "answers": [
+      {
+        "prompt": "From sampling.pptx slide 15, state the ZEPHYR rule and the required sampling rate for 25 Hz. Cite the filename and slide. Keep it short.",
+        "answer": "Based on **sampling.pptx**, Slide 15:\n\n*   **ZEPHYR Rule:** Sample at twice the signal frequency.\n*   **Required Sampling Rate for 25 Hz:** 50 Hz.",
+        "model": "qwen3.5:9b"
+      },
+      {
+        "prompt": "Using that same rule and the previous 25 Hz example, what rate is required if the signal frequency doubles? Give the resulting numeric sampling rate in Hz.",
+        "answer": "If the signal frequency doubles from 25 Hz to **50 Hz**, applying the ZEPHYR rule (sampling at twice the signal frequency) requires a sampling rate of **100 Hz**.\n\n*   **Calculation:** $50 \\text{ Hz} \\times 2 = 100 \\text{ Hz}$\n*   **Source:** *sampling.pptx*, Slide 15.",
+        "model": "qwen3.5:9b"
+      },
+      {
+        "prompt": "Ask exactly one short quiz question about the rule on slide 15. Do not give the answer; wait for me.",
+        "answer": "Based on **sampling.pptx**, Slide 15, what is the required sampling rate for a signal with a frequency of 75 Hz?",
+        "model": "qwen3.5:9b"
+      },
+      {
+        "prompt": "My answer is 60 Hz for a 30 Hz signal. Is that correct? Explain briefly.",
+        "answer": "No, that is incorrect. Based on **sampling.pptx**, Slide 15, the ZEPHYR rule requires sampling at twice the signal frequency. For a 30 Hz signal, the required rate is $30 \\times 2 = 60$ Hz. Your answer of 60 Hz matches the calculation for a 30 Hz signal, but your question asked about a **75 Hz** signal (from the previous turn), which would require **150 Hz**. If you are answering for the 30 Hz signal specifically, then 60 Hz is correct.",
+        "model": "qwen3.5:9b"
+      },
+      {
+        "prompt": "Reply exactly: local model switch checked",
+        "answer": "Local model switch checked",
+        "model": "llama3.2:3b"
+      },
+      {
+        "prompt": "",
+        "answer": "local model switch checked",
+        "model": "qwen3.5:9b"
+      }
+    ]
+  },
+  "lifecycle": {
+    "scope": "real Daily process and HTTP lifecycle; not mouse double-click or complete visual acceptance",
+    "completed": true,
+    "all_passed": true,
+    "checks": [
+      {
+        "name": "cycle 1 bundled auto-start",
+        "status": "PASS"
+      },
+      {
+        "name": "cycle 1 owner authentication",
+        "status": "PASS"
+      },
+      {
+        "name": "save synthetic conversation",
+        "status": "PASS"
+      },
+      {
+        "name": "cycle 1 signature after startup",
+        "status": "PASS"
+      },
+      {
+        "name": "cycle 1 parent-death cleanup",
+        "status": "PASS"
+      },
+      {
+        "name": "cycle 2 bundled auto-start",
+        "status": "PASS"
+      },
+      {
+        "name": "cycle 2 owner authentication",
+        "status": "PASS"
+      },
+      {
+        "name": "full application restart preserves conversation",
+        "status": "PASS"
+      },
+      {
+        "name": "cycle 2 signature after startup",
+        "status": "PASS"
+      },
+      {
+        "name": "cycle 2 parent-death cleanup",
+        "status": "PASS"
+      },
+      {
+        "name": "no cache writes into signed runtime",
+        "status": "PASS"
+      },
+      {
+        "name": "existing Ollama remains live",
+        "status": "PASS"
+      }
+    ],
+    "backend_ready_seconds": [
+      0.528,
+      0.318
+    ],
+    "owner_profile_used": false,
+    "jarvis_accessed": false
+  },
+  "coding": {
+    "ok": true,
+    "seconds": 37.27,
+    "inference_calls": 3,
+    "checks": [
+      "two task-bound inputs with owner, confirmation and foreign-attachment controls",
+      "content-minimal inference measurements survive task inspection",
+      "delivers source, tests and README automatically; exact commands independently exercised"
+    ]
+  },
+  "encrypted_recovery_checks": {
+    "checkpoint_record_present": true,
+    "later_record_absent": true,
+    "project_file_restored": true,
+    "git_history_restored": true,
+    "execution_lock_present": true,
+    "original_later_record_preserved": true,
+    "message_and_chunk_restored": true,
+    "post_checkpoint_message_absent": true,
+    "memory_restored": true,
+    "approval_revoked_on_restore": true
+  },
+  "known_failure": {
+    "gemma3:1b": "Simple direct prompt passed; longer study conversation returned no assistant text. This unvetted model is not accepted for the study workflow."
+  },
+  "not_tested": [
+    "repeated mouse double-click/reopen activation",
+    "complete fresh GUI rendering/navigation and full-task status retest after connector loss",
+    "native synthetic click/type/scroll/capture/OCR and Safari helper: permissions absent",
+    "general Office layout/equation fidelity and material beyond extraction limits",
+    "JARVIS runtime/deployment",
+    "notarization and trusted distribution"
+  ],
+  "preservation": {
+    "owner_profile_used": false,
+    "owner_app_overwritten": false,
+    "permission_changes": false,
+    "main_changed": false,
+    "jarvis_accessed": false
+  }
+}

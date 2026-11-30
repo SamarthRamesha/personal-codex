@@ -36,3 +36,5 @@ New Daily candidates suppress Python bytecode writes inside their signed runtime
 For developer acceptance alongside an existing Daily instance, the launcher accepts explicit `PERSONAL_CODEX_DAILY_DATA_DIR` (absolute, owner-only directory) and `PERSONAL_CODEX_DAILY_PORT` (1024–65535) environment settings. Its normal double-click defaults remain unchanged. The source launcher also accepts `--backend-port`. Never point a test at the owner's existing profile or stop another listener.
 
 DOCX/PPTX extraction preserves common Office Math fractions, powers, subscripts and roots in readable text. Unsupported equation structures are marked “equation requires visual review”; compare these with the original slide or document. This is not complete Office equation or layout fidelity.
+
+The Daily child now watches the exact launcher parent so an abrupt outer-launcher exit closes only its owned backend/UI. Two isolated crash/restart checks passed; normal double-click/reopen visual acceptance remains separate. [Latest acceptance matrix](DAILY_ACCEPTANCE.md)

@@ -53,5 +53,21 @@ class LauncherOwnershipTests(unittest.TestCase):
             self.assertEqual(env['PERSONAL_CODEX_INSTALLED_OFFLINE_MODELS'],'llama3.2:3b')
             self.assertEqual(env['PERSONAL_CODEX_OFFLINE_MODELS'],'llama3.2:3b')
 
+    def test_daily_parent_death_stops_owned_backend_without_stopping_existing_ollama(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data=Path(folder);(data/'owner.token').write_text('synthetic-parent-test-token-000000000')
+            backend=MagicMock();backend.poll.return_value=None
+            argv=['launcher','--reuse-ollama','--backend-only','--parent-pid','101','--data-dir',folder]
+            with patch.object(launcher.sys,'platform','darwin'),patch.object(launcher.sys,'argv',argv), \
+                 patch.object(launcher.shutil,'which',return_value='/trusted/ollama'), \
+                 patch.object(launcher,'require_free_ports'),patch.object(launcher,'wait_ready'), \
+                 patch.object(launcher.os,'getppid',side_effect=[101,1]), \
+                 patch.object(launcher,'get_json',side_effect=[{'version':'synthetic'},{'models':[{'name':'qwen3.5:9b'}]}]), \
+                 patch.object(launcher.subprocess,'Popen',return_value=backend) as start:
+                with self.assertRaisesRegex(RuntimeError,'Daily launcher exited'):launcher.main()
+            self.assertEqual(start.call_count,1)
+            backend.terminate.assert_called_once()
+            backend.wait.assert_called_once()
+
 
 if __name__=='__main__':unittest.main()

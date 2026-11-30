@@ -2,6 +2,7 @@
 
 ## Using Personal Codex
 
+- [Daily acceptance: PASS/FAIL/NOT TESTED](DAILY_ACCEPTANCE.md)
 - [Owner testing guide](FINAL_TESTING_GUIDE.md)
 - [Using it without a paid AI service](OFFLINE_INDEPENDENCE.md)
 - [Product completeness and acceptance gates](PRODUCT_COMPLETION.md)
