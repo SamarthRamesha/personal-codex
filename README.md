@@ -4,7 +4,7 @@
 
 A private AI assistant for your Mac. Chat with an installed Ollama model, study local files, and review changes to coding projects. Your conversations stay available after you quit.
 
-**Current integration status — 30 November 2026:** the separate Daily candidate passed packaged startup/restart, real local study/coding, attachment isolation and recovery checks on the ARM64 Mac. Launch-time signature corruption, Office equation flattening, provider switching and launcher-death cleanup were repaired. Complete visual/native automation/Safari acceptance remains open. [Acceptance matrix and limits](docs/DAILY_ACCEPTANCE.md)
+**Current integration status — 30 November 2026:** Daily is installed on the ARM64 Mac. Actual Qwen chat, table/code/math rendering, follow-up context and all 12 native automation/OCR fixture checks passed with owner-approved permissions. Packaged study/coding, restart, attachment isolation and recovery checks also passed. Safari navigation can succeed while page verification fails; its repair and broader GUI acceptance remain open. [Installed acceptance and limits](docs/INSTALLATION_ACCEPTANCE_2026_11_30.md) · [Earlier repair evidence](docs/DAILY_ACCEPTANCE.md)
 
 ## Start here
 

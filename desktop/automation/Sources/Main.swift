@@ -124,6 +124,7 @@ func emit(_ value: [String: Any]) {
                     emit(["id": "invalid", "ok": false, "error": "invalidRequest"]); continue
                 }
                 do { let result = try await engine.handle(request, id: id); emit(["id": id, "ok": true, "result": result]) }
+                catch let error as BrowserAttemptFailure { emit(["id": id, "ok": false, "error": error.description]) }
                 catch let error as AutomationError { emit(["id": id, "ok": false, "error": error.rawValue]) }
                 catch { emit(["id": id, "ok": false, "error": "operation_failed"]) }
             }
