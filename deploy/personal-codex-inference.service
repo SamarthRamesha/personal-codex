@@ -1,0 +1,54 @@
+[Unit]
+Description=Personal Codex private JARVIS inference
+After=local-fs.target network.target
+RequiresMountsFor=/DATA/PersonalCodex
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+Type=exec
+User=samarthramesha
+Group=samba
+WorkingDirectory=/DATA/PersonalCodex
+ExecStart=/DATA/PersonalCodex/runtime/llama-server -m /DATA/PersonalCodex/models/qwen2.5-0.5b-instruct-q4_k_m.gguf --host 127.0.0.1 --port 8792 --alias qwen2.5-0.5b-jarvis --threads 2 --threads-batch 2 --threads-http 2 --ctx-size 2048 --parallel 1 --n-predict 384 -ngl 0 --no-webui --no-slots --log-verbosity 1 --api-key-file /DATA/PersonalCodex/secrets/inference-token
+Environment=OMP_NUM_THREADS=2
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+KillMode=control-group
+UMask=0077
+Nice=10
+CPUQuota=100%
+CPUWeight=10
+MemoryHigh=1200M
+MemoryMax=1536M
+MemorySwapMax=0
+TasksMax=32
+LimitNOFILE=128
+LimitCORE=0
+LimitAS=4G
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TemporaryFileSystem=/DATA:ro
+BindReadOnlyPaths=/DATA/PersonalCodex
+InaccessiblePaths=-/mnt -/media
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

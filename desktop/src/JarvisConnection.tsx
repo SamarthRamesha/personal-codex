@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from './api';
 
-export function JarvisConnection({refresh}:{refresh:()=>Promise<unknown>}) {
+export function JarvisConnection({refresh,status}:{refresh:()=>Promise<unknown>;status?:string}) {
   const [address,setAddress]=useState('ssh://your-user@100.64.0.1');
   const [token,setToken]=useState(''),[consent,setConsent]=useState(false);
   const [fallback,setFallback]=useState(true);
@@ -16,6 +16,7 @@ export function JarvisConnection({refresh}:{refresh:()=>Promise<unknown>}) {
     finally{setToken('');setBusy(false);}
   }
   return <section><h3>JARVIS · private home server</h3>
+    {status&&<p role="status">{status}</p>}
     <p className="muted small">Connect an approved inference service through verified SSH or private HTTPS. Select its model only when you want this computer to answer. Your chats stay in this Mac profile. No model is downloaded.</p>
     <label>Private server address<input value={address} onChange={e=>setAddress(e.target.value)} autoComplete="off"/></label>
     <label>Inference credential<input type="password" value={token} onChange={e=>setToken(e.target.value)} autoComplete="off"/></label>

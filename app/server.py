@@ -256,6 +256,7 @@ class LazyStore:
 
 STORE = LazyStore()
 STOPPING = threading.Event()
+JARVIS_AUTO = None
 AUTH = security.OwnerAuth.from_env()
 WORKER_AUTH = security.OwnerAuth.from_env("PERSONAL_CODEX_WORKER_TOKEN_FILE")
 WORKER_AUTH_LOCK = threading.RLock()
@@ -533,6 +534,31 @@ def seed_offline_providers():
             " VALUES (?,?,?,?,?,0,1,?)",
             ("offline-ollama-" + model, "ollama", network_policy.OLLAMA_ENDPOINT, model, "", now()),
         )
+
+
+def saved_jarvis_connection():
+    fd=os.open(DATA/'jarvis-connection.json',os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    with os.fdopen(fd) as source:
+        info=os.fstat(source.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077 or info.st_size>2048:
+            raise ValueError('Invalid private connection file')
+        data=json.load(source,object_pairs_hook=security.unique_json_object)
+    if (not isinstance(data,dict) or set(data)-{'endpoint','token','confirm','auto_fallback','auto_connect'}
+            or data.get('confirm') is not True or not isinstance(data.get('auto_fallback',True),bool)
+            or not isinstance(data.get('auto_connect',True),bool)):
+        raise ValueError('Invalid saved connection consent')
+    jarvis.endpoint(data.get('endpoint'))
+    if not isinstance(data.get('token'),str):raise ValueError('Invalid private inference credential')
+    return data
+
+
+def register_jarvis_models(data,models):
+    address=jarvis.endpoint(data['endpoint'])
+    jarvis.remember(address,data['token'],models,data.get('auto_fallback',True))
+    for model in models:
+        pid='jarvis-'+hashlib.sha256((address+'|'+model).encode()).hexdigest()[:24]
+        STORE.write('INSERT OR IGNORE INTO providers (id,kind,endpoint,model,secret_ref,cloud_allowed,enabled,created_at) VALUES (?,?,?,?,?,0,1,?)',
+                    (pid,jarvis.KIND,address,model,'',now()))
 
 
 def provider_row(provider_id):
@@ -1323,6 +1349,8 @@ class App(SimpleHTTPRequestHandler):
             print(f"[personal-codex] request failed ({type(error).__name__}); details withheld",file=sys.stderr)
             return self.json({"error":"Request failed; details withheld"},500)
     def get_route(self):
+        if self.route() == '/api/jarvis/status':
+            return self.json(JARVIS_AUTO.snapshot() if JARVIS_AUTO else {'status':'manual','revision':0,'models':[]})
         preview = re.fullmatch(r"/api/tasks/([a-f0-9-]{36})/preview", self.route())
         if preview:
             return self.json(preview_service().get(preview[1]))
@@ -1700,7 +1728,8 @@ class App(SimpleHTTPRequestHandler):
                     return self.json({'error':'JARVIS setup requires the authenticated local Daily workstation'},403)
                 if route.endswith('/disconnect'):
                     if data: raise ValueError('Disconnect accepts no fields')
-                    jarvis.forget()
+                    if JARVIS_AUTO:JARVIS_AUTO.pause()
+                    else:jarvis.forget()
                     return self.json({'disconnected':True,'local_models_preserved':True})
                 if route.endswith('/connect-saved'):
                     if (set(data)-{'confirm','auto_fallback'} or data.get('confirm') is not True
@@ -1708,14 +1737,9 @@ class App(SimpleHTTPRequestHandler):
                         raise ValueError('Confirm the saved private connection and fallback choice')
                     saved_fallback=data.get('auto_fallback')
                     try:
-                        fd=os.open(DATA/'jarvis-connection.json',os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
-                        with os.fdopen(fd) as source:
-                            info=os.fstat(source.fileno())
-                            if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077 or info.st_size>2048:
-                                raise ValueError('Invalid private connection file')
-                            data=json.load(source,object_pairs_hook=security.unique_json_object)
-                            if not isinstance(data,dict): raise ValueError('Invalid private connection file')
-                            if saved_fallback is not None:data['auto_fallback']=saved_fallback
+                        data=saved_jarvis_connection()
+                        data.pop('auto_connect',None)
+                        if saved_fallback is not None:data['auto_fallback']=saved_fallback
                     except (OSError,ValueError):
                         return self.json({'error':'No valid saved private JARVIS connection is available'},409)
                 if (set(data)-{'endpoint','token','confirm','auto_fallback'} or not {'endpoint','token','confirm'}.issubset(data)
@@ -1726,11 +1750,8 @@ class App(SimpleHTTPRequestHandler):
                 except ValueError:
                     return self.json({'error':'JARVIS connection failed; check the existing SSH identity or private HTTPS service and inference credential'},502)
                 if not models: return self.json({'error':'JARVIS has no approved installed models'},409)
-                jarvis.remember(address,data['token'],models,data.get('auto_fallback',True))
-                for model in models:
-                    pid='jarvis-'+hashlib.sha256((address+'|'+model).encode()).hexdigest()[:24]
-                    STORE.write('INSERT OR IGNORE INTO providers (id,kind,endpoint,model,secret_ref,cloud_allowed,enabled,created_at) VALUES (?,?,?,?,?,0,1,?)',
-                                (pid,jarvis.KIND,address,model,'',now()))
+                register_jarvis_models(data,models)
+                if JARVIS_AUTO:JARVIS_AUTO.manual(models,saved=route.endswith('/connect-saved'),auto_fallback=data.get('auto_fallback',True))
                 return self.json({'connected':True,'location':'jarvis','models':models,'credential_storage':'owner-controlled private file' if route.endswith('/connect-saved') else 'memory only'})
             preview = re.fullmatch(r"/api/tasks/([a-f0-9-]{36})/preview/(propose|execute|stop)", route)
             if preview:
@@ -2519,7 +2540,7 @@ class App(SimpleHTTPRequestHandler):
         return self.json({"error":"not found"},404)
 
 def main():
-    global STORE
+    global STORE,JARVIS_AUTO
     import ssl
     host=os.getenv("PERSONAL_CODEX_HOST","127.0.0.1"); port=int(os.getenv("PERSONAL_CODEX_PORT","8787"))
     cert=os.getenv("PERSONAL_CODEX_TLS_CERT", ""); key=os.getenv("PERSONAL_CODEX_TLS_KEY", "")
@@ -2553,6 +2574,8 @@ def main():
             seed_offline_providers()
         STOPPING.clear()
         http=runtime.ControlServer((host,port),App,tls_context=tls)
+        JARVIS_AUTO=jarvis.AutoConnection(saved_jarvis_connection,register_jarvis_models,STOPPING) if network_policy.inference_policy()=='private-hybrid' else None
+        if JARVIS_AUTO:JARVIS_AUTO.start()
         def stop(*_):
             if STOPPING.is_set():return
             STOPPING.set();conversations.stop_all()
@@ -2569,10 +2592,11 @@ def main():
             stop();http.server_close()
             drained=http.drain()
             chat_drained=conversations.drain(5)
+            peer_drained=JARVIS_AUTO.close() if JARVIS_AUTO else True
             agent_drained=project_agent.stop_all()
             dependencies_drained = _DEPENDENCIES.close() if _DEPENDENCIES is not None else True
             previews_drained = _PREVIEWS.close() if _PREVIEWS is not None else True
-            if drained and chat_drained and agent_drained and dependencies_drained and previews_drained:STORE.close()
+            if drained and chat_drained and peer_drained and agent_drained and dependencies_drained and previews_drained:STORE.close()
             else:print('Some requests interrupted; startup recovery will reconcile them',file=sys.stderr)
             for sig,handler in previous.items():signal.signal(sig,handler)
 

@@ -126,15 +126,19 @@ class SSHConnection(http.client.HTTPConnection):
     def connect(self): self.sock=SSHPipe(self.address,self.timeout)
 
 
-def catalogue(address, token):
+def catalogue(address, token, stop_check=None):
     address = endpoint(address)
     if (not isinstance(token, str) or not 32 <= len(token) <= 512
             or not token.isascii() or any(c.isspace() for c in token)):
         raise ValueError("A private inference credential is required")
     ssh = address.startswith('ssh://')
     conn = SSHConnection(address,10) if ssh else connection(urlsplit(address).hostname, 443, 5)
+    guard=providers._StreamGuard(conn,stop_check or (lambda:False),12)
+    reply=None
     try:
+        if stop_check and stop_check():raise providers.ProviderTransportError('Private discovery cancelled')
         conn.request("GET", "/v1/models" if ssh else "/api/tags", headers={"Authorization": "Bearer " + token, "Connection": "close"})
+        guard.socket=conn.sock
         reply = conn.getresponse()
         if reply.status != 200:
             raise providers.ProviderTransportError("JARVIS discovery failed (HTTP %s); no redirect or fallback attempted" % reply.status)
@@ -151,6 +155,8 @@ def catalogue(address, token):
     except (OSError, http.client.HTTPException, KeyError, TypeError, json.JSONDecodeError):
         raise providers.ProviderTransportError("JARVIS unavailable or returned an invalid catalogue; check TLS and authentication") from None
     finally:
+        guard.close()
+        if reply is not None:reply.close()
         conn.close()
 
 
@@ -210,3 +216,62 @@ def location(provider):
     if provider.get("kind") == "mac-worker": return "mac-worker"
     if provider.get("kind") == "ollama" and network_policy.workstation_mode(): return "mac-local"
     return "backend-loopback" if not provider.get("cloud_allowed") else "external"
+
+
+class AutoConnection:
+    """Owned, cancellable metadata reconnection; never retries an inference request."""
+    def __init__(self, load, register, stop, interval=30):
+        self.load,self.register,self.stop,self.interval=load,register,stop,interval
+        self.lock=threading.RLock();self.paused=False;self.epoch=0;self.thread=None;self.override={}
+        self.state={'status':'connecting','revision':0,'models':[]}
+
+    def update(self,status,models=None):
+        with self.lock:
+            models=self.state['models'] if models is None else list(models)
+            if status!=self.state['status'] or models!=self.state['models']:
+                self.state={'status':status,'models':models,'revision':self.state['revision']+1}
+
+    def snapshot(self):
+        with self.lock:return {**self.state,'models':list(self.state['models'])}
+
+    def pause(self):
+        with self.lock:self.paused=True;self.epoch+=1;self.update('paused')
+        forget()
+
+    def manual(self,models,saved,auto_fallback=True):
+        with self.lock:
+            self.epoch+=1;self.paused=not saved;self.override={'auto_fallback':auto_fallback};self.update('available',models)
+
+    def refresh_once(self):
+        with self.lock:
+            if self.paused or self.stop.is_set():return
+            epoch=self.epoch
+        def cancelled():
+            with self.lock:return self.stop.is_set() or self.paused or epoch!=self.epoch
+        try:
+            data=self.load()
+            with self.lock:data.update(self.override)
+            if data.pop('auto_connect',True) is not True:
+                self.update('disabled');return
+            models=catalogue(data['endpoint'],data['token'],stop_check=cancelled)
+            if not models:raise ValueError('No approved models')
+            with self.lock:
+                if self.paused or epoch!=self.epoch or self.stop.is_set():return
+                self.register(data,models);self.update('available',models)
+        except FileNotFoundError:
+            if not cancelled():self.update('unconfigured',[])
+        except (ValueError,OSError):
+            with self.lock:
+                if not self.paused and epoch==self.epoch and not self.stop.is_set():self.update('offline')
+
+    def start(self):
+        def run():
+            while not self.stop.is_set():
+                self.refresh_once()
+                if self.stop.wait(self.interval):break
+        self.thread=threading.Thread(target=run,name='private-model-discovery',daemon=True);self.thread.start()
+
+    def close(self):
+        self.stop.set();self.pause()
+        if self.thread:self.thread.join(timeout=2)
+        return not self.thread or not self.thread.is_alive()

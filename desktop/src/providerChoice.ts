@@ -16,3 +16,17 @@ export function providerForModel(providers: Provider[], model: string, current?:
   const choices=usableProviders(providers).filter(provider => provider.model === model);
   return choices.find(provider=>provider.kind===current?.kind && provider.endpoint===current?.endpoint)||choices[0];
 }
+
+export function providerLabel(provider:Provider):string {
+  if(provider.kind==='jarvis')return `JARVIS · light chat · ${provider.model}`;
+  if(provider.kind==='ollama'&&provider.endpoint==='http://127.0.0.1:11434'){
+    const purpose=provider.model.includes('coder')?'coding':provider.model==='qwen3.5:9b'?'study & conversation':'local model';
+    return `Mac · ${purpose} · ${provider.model}`;
+  }
+  return `${provider.kind} · ${provider.model}`;
+}
+
+export function peerStatusLabel(status:string):string {
+  return ({available:'JARVIS ready · light chat',connecting:'Connecting JARVIS…',offline:'JARVIS offline · Mac ready',
+    paused:'JARVIS paused · Mac ready',disabled:'JARVIS auto-connect off',unconfigured:'JARVIS not configured',manual:'JARVIS manual connection'} as Record<string,string>)[status]||'Mac ready';
+}

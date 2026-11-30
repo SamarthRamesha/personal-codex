@@ -433,8 +433,9 @@ def _run_turn(store, conversation: dict, message_id: str, provider: dict, prompt
             available = (not streamed and not cancel.is_set() and provider['kind'] == jarvis.KIND
                 and jarvis.fallback_enabled(provider) and providers.classify_provider_error(error) in {'unreachable','timeout'}
                 and network_policy.inference_policy() == 'private-hybrid')
-            local = next((row for row in store.rows("SELECT * FROM providers WHERE enabled=1 AND kind='ollama' ORDER BY created_at,id")
-                          if network_policy.provider_allowed(row)), None) if available else None
+            candidates=store.rows("SELECT * FROM providers WHERE enabled=1 AND kind='ollama' ORDER BY created_at,id") if available else []
+            local = next((row for model in network_policy.offline_models() for row in candidates
+                          if row['model']==model and network_policy.provider_allowed(row)),None) if available else None
             if local is None: raise
             provider = local
             store.write("UPDATE messages SET provider_id=?, model=?, inference_location='mac-local', fallback_from='jarvis' WHERE id=?",

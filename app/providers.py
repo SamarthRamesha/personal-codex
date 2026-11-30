@@ -536,7 +536,7 @@ class OpenAIStreamTransport:
 
 
 ERROR_CLASSES = (
-    ("unreachable", ("connection failed", "connectionrefused", "name or service")),
+    ("unreachable", ("connection failed", "connectionrefused", "name or service", "remotedisconnected", "connectionreseterror", "brokenpipeerror")),
     ("timeout", ("timed out", "timeout")),
     ("redirect", ("redirect",)),
     ("oversized", ("size limit",)),

@@ -12,7 +12,83 @@ from pathlib import Path
 import secrets
 import sys
 import threading
+import socket
+import subprocess
+import time
 from unittest.mock import patch
+
+
+def startup_acceptance(args,root):
+    """Two actual backend starts; automatic discovery only, never a connect button."""
+    from app.mac_worker import read_token
+    data=args.output/'state';data.mkdir(mode=0o700)
+    credential=read_token(args.token_file);owner=secrets.token_urlsafe(48)
+    token_file=data/'owner.token';token_file.write_text(owner);token_file.chmod(0o600)
+    config=data/'jarvis-connection.json'
+    config.write_text(json.dumps({'endpoint':args.address,'token':credential,'confirm':True,'auto_fallback':True}));config.chmod(0o600)
+    with socket.socket() as reservation:reservation.bind(('127.0.0.1',0));port=reservation.getsockname()[1]
+    checks=[];cycles=[]
+    def check(name,passed):
+        checks.append({'name':name,'passed':bool(passed)})
+        if not passed:raise AssertionError(name)
+    def api(path,body=None,raw=False):
+        conn=HTTPConnection('127.0.0.1',port,timeout=120)
+        try:
+            conn.request('POST' if body is not None else 'GET',path,None if body is None else json.dumps(body),
+                         {'Authorization':'Bearer '+owner,'Content-Type':'application/json'})
+            response=conn.getresponse();value=response.read(1_000_001)
+            assert response.status in (200,201,202) and len(value)<=1_000_000
+            return value.decode() if raw else json.loads(value)
+        finally:conn.close()
+    evidence={'real_server':True,'automatic_connection':True,'checks':checks,'cycles':cycles}
+    chat=None
+    try:
+        for cycle in range(2):
+            process=None;started=time.monotonic()
+            with (args.output/f'backend-{cycle}.log').open('xb') as log:
+                try:
+                    process=subprocess.Popen([sys.executable,'-B','-u',str(root/'app/server.py')],cwd=root,
+                        env={**os.environ,'PERSONAL_CODEX_PORT':str(port),'PERSONAL_CODEX_HOST':'127.0.0.1',
+                             'PERSONAL_CODEX_TOKEN_FILE':str(token_file),'PERSONAL_CODEX_EXECUTION_MODE':'disabled'},
+                        stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+                    deadline=time.monotonic()+20
+                    while True:
+                        if process.poll() is not None:raise AssertionError('Backend exited before startup')
+                        try:health=api('/api/health');break
+                        except OSError:
+                            if time.monotonic()>=deadline:raise
+                            time.sleep(.1)
+                    ready=time.monotonic()-started
+                    check(f'local backend starts independently {cycle}',health.get('ok') is True)
+                    while True:
+                        state=api('/api/jarvis/status')
+                        if state['status']=='available':break
+                        if time.monotonic()>=deadline:raise AssertionError('Automatic private connection did not become ready')
+                        time.sleep(.2)
+                    check(f'automatic authenticated server discovery {cycle}',args.model in state['models'])
+                    cycles.append({'local_ready_seconds':round(ready,3),'private_ready_seconds':round(time.monotonic()-started,3)})
+                    if cycle==0:
+                        peer=next(p for p in api('/api/providers') if p['kind']=='jarvis' and p['model']==args.model)
+                        chat=api('/api/conversations',{'title':'Automatic startup acceptance','provider_id':peer['id'],'model':args.model})['id']
+                        turn=api(f'/api/conversations/{chat}/messages',{'content':'What is 7 multiplied by 9? Answer briefly.'})
+                        stream=api(f"/api/conversations/{chat}/messages/{turn['assistant_message_id']}/stream",raw=True)
+                        detail=api(f'/api/conversations/{chat}')['conversation']['messages'][-1]
+                        check('real server answer after automatic startup','event: token' in stream and detail['inference_location']=='jarvis' and '63' in detail['content'])
+                    else:
+                        detail=api(f'/api/conversations/{chat}')['conversation']['messages'][-1]
+                        check('saved server answer survives backend restart',detail['inference_location']=='jarvis' and '63' in detail['content'])
+                    api('/api/jarvis/disconnect',{})
+                    check(f'explicit disconnect pauses automatic reconnection {cycle}',api('/api/jarvis/status')['status']=='paused')
+                finally:
+                    if process and process.poll() is None:
+                        process.terminate()
+                        try:process.wait(timeout=15)
+                        except subprocess.TimeoutExpired:os.killpg(process.pid,9);process.wait();raise
+                    check(f'clean owned backend shutdown {cycle}',process is not None and process.returncode==0)
+                    with socket.socket() as probe:check(f'owned listener closed {cycle}',probe.connect_ex(('127.0.0.1',port))!=0)
+        evidence['status']='PASS'
+    finally:(args.output/'evidence.json').write_text(json.dumps(evidence,indent=2))
+    print(json.dumps(evidence,indent=2))
 
 
 def main():
@@ -23,12 +99,14 @@ def main():
     parser.add_argument('--mac-model',default='qwen3.5:9b')
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--daily',type=Path)
+    parser.add_argument('--startup',action='store_true',help='exercise automatic private connection and normal backend restarts')
     args=parser.parse_args()
     args.output.mkdir(mode=0o700)
     root=args.daily/'Contents/Resources/runtime' if args.daily else Path(__file__).resolve().parents[1]
     sys.path.insert(0,str(root));sys.dont_write_bytecode=True
     os.environ.update(PERSONAL_CODEX_DATA=str(args.output/'state'),PERSONAL_CODEX_INFERENCE_POLICY='private-hybrid',
         PERSONAL_CODEX_OFFLINE_MODEL=args.mac_model,PERSONAL_CODEX_INSTALLED_OFFLINE_MODELS=args.mac_model)
+    if args.startup:return startup_acceptance(args,root)
     from app import server,security,jarvis,conversations
     from app.mac_worker import read_token
     credential=read_token(args.token_file)

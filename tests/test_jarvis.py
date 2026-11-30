@@ -111,6 +111,10 @@ class PeerPolicyTests(unittest.TestCase):
         jarvis.forget()
         with self.assertRaisesRegex(ValueError,'Reconnect JARVIS'):jarvis.transport_for(provider)
 
+    def test_refused_ssh_forward_is_unavailable_but_tls_failure_is_not(self):
+        self.assertEqual(providers.classify_provider_error('Provider streaming failed: RemoteDisconnected'),'unreachable')
+        self.assertNotEqual(providers.classify_provider_error('Provider streaming failed: SSLCertVerificationError'),'unreachable')
+
     def test_refresh_keeps_active_session_but_disconnect_revokes_it(self):
         provider={'kind':'jarvis','endpoint':ADDRESS,'model':'fixture:1b'}
         jarvis.remember(ADDRESS,TOKEN,['fixture:1b'])
@@ -246,7 +250,12 @@ class PeerHttpTests(unittest.TestCase):
         fixture=fixtures.ConversationStoreTests();fixture.setUp()
         try:
             store=fixture.store;local_model=network_policy.offline_models()[0]
+            inventory=patch.dict(os.environ,{'PERSONAL_CODEX_INSTALLED_OFFLINE_MODELS':local_model+',gemma3:1b',
+                'PERSONAL_CODEX_OFFLINE_MODELS':'gemma3:1b'})
+            inventory.start();self.addCleanup(inventory.stop)
             store.write('UPDATE providers SET model=? WHERE id=?',(local_model,fixture.provider_id))
+            store.write('INSERT INTO providers (id,kind,endpoint,model,secret_ref,created_at) VALUES (?,?,?,?,?,?)',
+                        ('aaa-small-model','ollama',network_policy.OLLAMA_ENDPOINT,'gemma3:1b','',0))
             store.write('INSERT INTO providers (id,kind,endpoint,model,secret_ref,created_at) VALUES (?,?,?,?,?,?)',
                         ('peer','jarvis',ADDRESS,'fixture:1b','',server.now()))
             peer=store.one('SELECT * FROM providers WHERE id=?',('peer',))
