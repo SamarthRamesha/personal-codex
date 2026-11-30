@@ -27,6 +27,14 @@ from app import network_policy
 
 BACKEND_PORT = 8787
 OLLAMA_PORT = 11434
+
+
+def managed_environment():
+    names = ["HOME", "PATH", "TMPDIR", "USER", "LOGNAME", "LANG", "SSL_CERT_FILE", "SSL_CERT_DIR", "PERSONAL_CODEX_PDF_HELPER"]
+    if os.getenv('PERSONAL_CODEX_ENABLE_JARVIS') == '1':
+        names.append('SSH_AUTH_SOCK')
+    return {key: os.environ[key] for key in names if key in os.environ}
+
 APP_BINARY = Path("Contents/MacOS/personal-codex")
 PREVIOUS_APP = ROOT / "data/offline-app/Personal Codex.app"
 AUTONOMOUS_APP = ROOT / "data/autonomous-app/Personal Codex.app"
@@ -303,7 +311,7 @@ def main():
     # Keep the normal user cache and project toolchain. Drop inherited provider, proxy and
     # deployment environment settings for these managed processes. Retain existing CA
     # locations so verified HTTPS downloads use the same trust as the launcher.
-    env = {key: os.environ[key] for key in ("HOME", "PATH", "TMPDIR", "USER", "LOGNAME", "LANG", "SSL_CERT_FILE", "SSL_CERT_DIR", "PERSONAL_CODEX_PDF_HELPER") if key in os.environ}
+    env = managed_environment()
     native_grant = secrets.token_urlsafe(32)
     processes = []
     try:

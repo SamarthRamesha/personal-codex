@@ -1720,7 +1720,7 @@ class App(SimpleHTTPRequestHandler):
                 address=jarvis.endpoint(data['endpoint'])
                 try: models=jarvis.catalogue(address,data['token'])
                 except ValueError:
-                    return self.json({'error':'JARVIS connection failed; verify its HTTPS service and inference credential'},502)
+                    return self.json({'error':'JARVIS connection failed; check the existing SSH identity or private HTTPS service and inference credential'},502)
                 if not models: return self.json({'error':'JARVIS has no approved installed models'},409)
                 jarvis.remember(address,data['token'],models,data.get('auto_fallback',True))
                 for model in models:
