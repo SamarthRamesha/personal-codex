@@ -30,6 +30,18 @@ func liveFocusMatches(expectedPID: pid_t, read: () -> (pid: pid_t?, frontmost: B
 func windowBelongsToProcess(expectedPID: pid_t, applicationPID: pid_t?, windowPID: pid_t?, role: String) -> Bool {
     expectedPID > 0 && applicationPID == expectedPID && windowPID == expectedPID && role == "AXWindow"
 }
+// Safari exposes a UUID for each window. Its AXWindows list can return another AX proxy
+// after activation changes; a title or list position must never substitute for identity.
+func safariWindowIdentity(bundle: String, identifier: String) -> String? {
+    guard bundle == "com.apple.Safari", identifier.utf8.count <= 100,
+          identifier.range(of: "^SafariWindow\\?IsSecure=(true|false)&UUID=[0-9A-Fa-f-]{36}$", options: .regularExpression) != nil,
+          let uuid = UUID(uuidString: String(identifier.suffix(36))) else { return nil }
+    return uuid.uuidString
+}
+func uniqueWindowIdentity(_ expected: String?, in identities: [String?]) -> Bool {
+    guard let expected else { return false }
+    return identities.filter { $0 == expected }.count == 1
+}
 func applicationIsFrontmost(_ application: AXUIElement, pid: pid_t) -> Bool {
     liveFocusMatches(expectedPID: pid) {
         var observed: pid_t = 0
@@ -56,6 +68,7 @@ func rect(_ element: AXUIElement) -> CGRect? {
     let identifier: String
     let application: AXUIElement
     let window: AXUIElement
+    let safariIdentity: String?
     var references: [String: AXUIElement] = [:]
     var sensitivePresent = false
     var scopedOrigin: String?
@@ -92,19 +105,39 @@ func rect(_ element: AXUIElement) -> CGRect? {
                                      windowPID: windowPID, role: axString(observedWindow, kAXRoleAttribute)) else { throw AutomationError.targetChanged }
         self.app = app; self.launched = app.launchDate; self.identifier = identifier
         self.application = application; self.window = observedWindow
+        self.safariIdentity = safariWindowIdentity(bundle: identifier, identifier: axString(observedWindow, "AXIdentifier"))
     }
     func permitted() -> Bool { AXIsProcessTrusted() }
     func targetValid() -> Bool {
         refreshAppKitMetadata()
         guard let current = NSRunningApplication(processIdentifier: app.processIdentifier), !current.isTerminated,
               current.bundleIdentifier == identifier, current.launchDate == launched else { return false }
-        return axElements(application, kAXWindowsAttribute, max: 20).contains { CFEqual($0, window) }
+        return windowStillListed(axElements(application, kAXWindowsAttribute, max: 20))
+    }
+    private func windowStillListed(_ windows: [AXUIElement]) -> Bool {
+        if windows.contains(where: { CFEqual($0, window) }) { return true }
+        // Keep using the original bound element, never select another window by its title.
+        // Both that element and exactly one live window must retain the same Safari UUID.
+        guard let safariIdentity,
+              safariWindowIdentity(bundle: identifier, identifier: axString(window, "AXIdentifier")) == safariIdentity else { return false }
+        return uniqueWindowIdentity(safariIdentity, in: windows.map { candidate in
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(candidate, &pid) == .success, pid == app.processIdentifier,
+                  axString(candidate, kAXRoleAttribute) == "AXWindow" else { return nil }
+            return safariWindowIdentity(bundle: identifier, identifier: axString(candidate, "AXIdentifier"))
+        })
     }
     func diagnostics() -> [String: Bool] {
         let current = NSRunningApplication(processIdentifier: app.processIdentifier)
+        var array: CFArray?
+        let status = AXUIElementCopyAttributeValues(application, kAXWindowsAttribute as CFString, 0, 20, &array)
+        let windows = array as? [AXUIElement] ?? []
         return ["permission_available": permitted(), "process_present": current != nil && current?.isTerminated == false,
                 "bundle_matches": current?.bundleIdentifier == identifier, "launch_matches": current?.launchDate == launched,
-                "selected_window_present": axElements(application, kAXWindowsAttribute, max: 20).contains { CFEqual($0, window) },
+                "windows_read_succeeded": status == .success,
+                "selected_window_present": windows.contains { CFEqual($0, window) },
+                "window_identity_verified": windowStillListed(windows),
+                "safari_uuid_available": safariIdentity != nil,
                 "frontmost_target": applicationIsFrontmost(application, pid: app.processIdentifier),
                 "focused_window_matches": focusedWindow(application, equals: window)]
     }

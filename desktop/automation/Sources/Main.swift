@@ -127,7 +127,14 @@ func emit(_ value: [String: Any]) {
                 }
                 do { let result = try await engine.handle(request, id: id); emit(["id": id, "ok": true, "result": result]) }
                 catch let error as BrowserAttemptFailure { emit(["id": id, "ok": false, "error": error.description]) }
-                catch let error as AutomationError { emit(["id": id, "ok": false, "error": error.rawValue]) }
+                catch let error as AutomationError {
+                    var detail = error.rawValue
+                    if error == .targetChanged, let driver = engine.session?.driver as? NativeDriver {
+                        let state = driver.diagnostics()
+                        detail += " (target state: " + state.keys.sorted().map { "\($0): \(state[$0]!)" }.joined(separator: "; ") + ")"
+                    }
+                    emit(["id": id, "ok": false, "error": detail])
+                }
                 catch { emit(["id": id, "ok": false, "error": "operation_failed"]) }
             }
         } catch { emit(["id": "closed", "ok": false, "error": "transport_closed"]) }

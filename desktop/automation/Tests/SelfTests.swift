@@ -156,6 +156,15 @@ import Foundation
         let ignoredKey = try ignored.prepare(proposal, digest: ignored.observe().digest)
         let notVerified = try ignored.execute(id: ignoredKey, confirmed: true)
         expect(notVerified["status"] as? String == "needs_review" && ignoring.actions == 2, "An ignored action must not look successful or be retried")
+        let safariID = "SafariWindow?IsSecure=true&UUID=578FD62E-8962-42F1-A745-B3D50CFE9B01"
+        let uuid = safariWindowIdentity(bundle: "com.apple.Safari", identifier: safariID)
+        expect(uuid == "578FD62E-8962-42F1-A745-B3D50CFE9B01", "Recognize a canonical Safari window UUID")
+        expect(safariWindowIdentity(bundle: "other.browser", identifier: safariID) == nil, "Never extend this proof to other applications")
+        expect(safariWindowIdentity(bundle: "com.apple.Safari", identifier: "Example Domain") == nil, "A title is not a window identity")
+        expect(safariWindowIdentity(bundle: "com.apple.Safari", identifier: safariID + "&extra=x") == nil, "Reject unexpected identity syntax")
+        expect(uniqueWindowIdentity(uuid, in: [nil, uuid]), "Exactly one matching live UUID identifies the same window")
+        expect(!uniqueWindowIdentity(uuid, in: [uuid, uuid]), "Ambiguous window identifiers are refused")
+        expect(!uniqueWindowIdentity(uuid, in: [nil]) && !uniqueWindowIdentity(nil, in: [nil]), "Missing window identity remains refused")
         emit(["self_tests_passed": passed, "actual_ui_exercised": false, "scope": "in-memory driver, no permission or network changes"])
     } catch { fatalError("Self-test failed: \(error)") }
 }
