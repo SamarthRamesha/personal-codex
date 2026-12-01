@@ -40,19 +40,23 @@ int main(void) {
   f=fopen("/etc/personal-codex-should-refuse","w"); if(f) return 64;
   printf("synthetic uid999 gid63123 capabilities0 no-new-privileges1 protected-data1\n"); fflush(stdout);
   int s=socket(AF_INET,SOCK_STREAM,0), one=1;
-  setsockopt(s,SOL_SOCKET,SO_REUSEADDR,&one,sizeof one);
+  if(s<0 || setsockopt(s,SOL_SOCKET,SO_REUSEADDR,&one,sizeof one)) return 65;
   struct sockaddr_in a={0}; a.sin_family=AF_INET; a.sin_port=htons(8792); a.sin_addr.s_addr=htonl(INADDR_ANY);
   if(bind(s,(void*)&a,sizeof a) || listen(s,8)) return 65;
-  for(;;) {int c=accept(s,NULL,NULL); if(c<0) continue; char b[4096]; read(c,b,sizeof b);
+  for(;;) {int c=accept(s,NULL,NULL); if(c<0) continue; char b[4096];
+    ssize_t received=read(c,b,sizeof b); if(received<=0) {close(c); continue;}
     const char *r="HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}";
-    write(c,r,strlen(r)); close(c);}
+    ssize_t written=write(c,r,strlen(r)); if(written<0) {close(c); continue;} close(c);}
 }
 '''
 
 
 def command(*args):
-    return subprocess.run(args, check=True, text=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, timeout=180).stdout
+    try:
+        return subprocess.run(args, check=True, text=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, timeout=180).stdout
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError(f'{args[0]} failed ({error.returncode}): {error.stderr[-2400:]}') from error
 
 
 def main():
