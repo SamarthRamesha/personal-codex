@@ -1,6 +1,6 @@
-# Dedicated ZimaOS inference app — awaiting deployment approval
+# Dedicated ZimaOS inference app — approved scope, not yet installed
 
-This is a **proposal, not an installed service**. The accepted Mac application and working temporary JARVIS process are unchanged. The already approved system-service alternative still requires legitimate administrator authentication.
+This is a **reviewed configuration, not an installed service**. The owner approved its documented isolation, limits and rollback after residual shared-server risk was disclosed, with family files/services required to remain untouched. No zero-risk guarantee was made. The accepted Mac application and working temporary JARVIS process are unchanged. The already approved system-service alternative still requires legitimate administrator authentication.
 
 The supported alternative uses the owner's existing signed-in ZimaOS **App Store → Add a containerized application → Import** interface. It does not grant Docker access to the ordinary SSH account, change passwords, use sudo, or bypass the dashboard's authorization. Only one application/container is defined, matching the current importer's one-container notice.
 
@@ -24,11 +24,11 @@ Limits: one CPU quota, two inference/batch threads, 1536 MiB memory, no swap, 32
 
 ## Evidence and apply gate
 
-The real pinned image passed the preliminary [synthetic container checks](https://github.com/SamarthRamesha/personal-codex/actions/runs/46621014050): privilege drop, protected data, loopback publication, CPU/memory/task limits, dedicated network, restart policy, persistent-data reuse and unknown-existing-data refusal. The fixture uses tiny synthetic files and a test HTTP executable. **It is not a real-model or ZimaOS deployment pass.** The additional final disk-only mount transition must also pass before approval is requested.
+The real pinned image passed all eleven [final synthetic container checks](https://github.com/SamarthRamesha/personal-codex/actions/runs/46622108094): privilege drop, protected data, loopback publication, CPU/memory/task limits, dedicated network, restart policy, recreated container with **no bootstrap mount**, and unknown-existing-data refusal. The fixture uses tiny synthetic files and a test HTTP executable. **It is not a real-model or ZimaOS deployment pass.** The matching integration source d4b1bfb also passed [all release CI jobs](https://github.com/SamarthRamesha/personal-codex/actions/runs/46622107714).
 
 The actual dashboard draft preserved the digest reference, `127.0.0.1:8792` mapping, dedicated paths, memory limit, nonprivileged mode, capability list and restart policy. Some unexposed fields still need post-install verification; a converted draft does not prove that the live engine applied them. The dashboard's informational notice did not respond reliably to automated clicks. No Install action was taken. Superseded drafts were cleared by reloading only the dedicated dashboard.
 
-Before applying, obtain explicit approval covering **both** reviewed configurations, image download, creation of only this application/dedicated network/data directory, replacement of only the identity-checked temporary model, and stop/start tests of only this app. Recheck destination absence and temporary process identity. Do not apply if the importer loses a critical protection. Keep the accepted Mac app and its fallback available.
+The owner's explicit approval covers **both** reviewed configurations, image download, creation of only this application/dedicated network/data directory, replacement of only the identity-checked temporary model, and stop/start tests of only this app. A native operator UI step remains pending; no Install action or temporary-model stop has occurred. Recheck destination absence and temporary process identity immediately before applying. Do not apply if the importer loses a critical protection. Keep the accepted Mac app and its fallback available.
 
 After approval, verify real authenticated inference and refusal of an invalid credential, host loopback-only reachability, zero effective model capabilities/nonroot identity, actual cgroup/resource limits, protected file ownership, final removal of the bootstrap mount, dedicated restart policy, process stop/start, automatic Mac reconnection and consented Mac fallback. Use the app's own settings/export/terminal only for this dedicated application if the ordinary account cannot read its protected metadata. Do not read the token itself in a terminal or report.
 

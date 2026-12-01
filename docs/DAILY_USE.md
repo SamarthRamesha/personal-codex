@@ -1,5 +1,26 @@
 # Personal Codex for everyday use
 
+## Use the accepted Mac + JARVIS app
+
+On the prepared Mac, open **Applications in your home folder → Personal Codex Daily (Mac + JARVIS)**. This is the accepted application, version0.2.0/build3, from source14bedbc. Keep the separate **Safari Acceptance** copy for testing. A newer integration CI download is a development candidate until its own acceptance is recorded.
+
+For a matching download, use the [accepted ARM64 release and source](https://github.com/SamarthRamesha/personal-codex/releases/tag/personal-codex-daily-2026-11-30-14bedbc) and verify its included checksums. [Exact acceptance and remaining limits](MAC_JARVIS_ACCEPTANCE_2026_12_01.md)
+
+1. **Open and chat.** Double-click the combined Daily app. Its launcher starts its local backend and finds your installed Ollama models. Normal use does not require Terminal, Codex or a paid AI service. Allow the chosen model time to load for its first answer.
+2. **Choose the Mac model.** At the bottom of a conversation, choose **Mac · study & conversation**, then **qwen3.5:9b**. This is the stronger accepted study model. Choose **Mac · coding** for project work. No additional model is downloaded automatically.
+3. **Choose JARVIS.** With Tailscale connected and the existing SSH identity usable, wait for **JARVIS ready**, then choose **JARVIS · light chat**. Previously consented connection settings reconnect in the background. This smaller0.5B model is for lighter questions. Each answer says which computer and model produced it.
+4. **Study slides or documents.** Choose **Attach file**, select a PDF/PPTX/DOCX/TXT/Markdown file, and ask a specific question such as “Explain slide3, then give me one worked example.” Expand the attachment to inspect its extracted text. Ask for a quiz and request that it wait for your answer. Scans without a text layer need OCR/text export; complex layouts and equations may need comparison with the original.
+5. **Continue later.** Quit normally. Reopen the same combined Daily app and choose a saved conversation in the sidebar. Its messages and stored attachments remain available. Use the search field to find a conversation; the conversation controls offer rename, pin and archive/restore.
+6. **If JARVIS is offline.** The Mac model remains usable. With saved fallback consent, an unreachable/timeout failure before any answer text can use the Mac automatically. Partial answers, cancellation and authentication/TLS errors do not silently switch computers. Read the error or explicitly choose a Mac model and retry. Background discovery checks for JARVIS again without replaying your questions.
+7. **After a server reboot.** The original temporary runtime disappears and has no autostart. Permanent startup is a separately reviewed installation; check the latest release's actual server acceptance before relying on it. [Current deployment proposal and verification gates](JARVIS_ZIMAOS_PROPOSAL.md). Do not reboot the family server merely to troubleshoot Personal Codex.
+8. **If opening fails.** Keep the error message. Quit only the failing Daily instance and reopen the accepted app; if another older Daily owns the same backend port, quit that instance first. Do not remove the data folder or reset permissions as a first step. For recovery, use **Settings & connection → Create verified database snapshot** and restore into a separate location. Back up external projects/original documents separately. The saved private server credential is separate from a database snapshot. [Recovery instructions](RECOVERY.md)
+
+The Mac automation panel requires this exact app's owner-granted permissions. Its fourteen real native/OCR fixture checks passed. Safari is still limited: successful fresh-window creation or refresh does not prove that a reviewed browser action completed. Keep macOS security controls enabled.
+
+## Developer candidates and local builds
+
+The instructions below build or download a separate candidate. They do not promote it over the accepted combined Daily app.
+
 ## Open it on your Mac
 
 1. On the [integration builds page](https://github.com/SamarthRamesha/personal-codex/actions?query=branch%3Apersonal-codex%2Fcodex-integration), open a successful run with the Daily package. Download its ARM64 artifact, unzip it, then unzip `Personal-Codex-Daily.zip`.

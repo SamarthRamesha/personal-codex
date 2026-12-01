@@ -34,7 +34,9 @@ The accepted app created a fresh example.com window and verified its origin with
 
 Integration source **cd9e30739c59e6e4798df57c4470a4f1f8295973** adds a narrowly validated, uniquely matching Safari window UUID under the same process identity and Boolean-only failure diagnostics. It never chooses a window by title or list position. All 75 in-memory helper checks and [all hosted CI jobs](https://github.com/SamarthRamesha/personal-codex/actions/runs/46563799193) passed.
 
-That source is in the separate **Personal Codex Safari Acceptance.app**, preserving the accepted app's signed bytes and permissions. Its actual permission check still reported unavailable. Its own owner-approved Accessibility/screen-recording grant and live refresh, harmless action, changed-origin refusal and cancelled-browser-scope tests remain pending. A successful navigation or a policy test is not a full Safari workflow pass.
+That source is in the separate **Personal Codex Safari Acceptance.app**, preserving the accepted app's signed bytes and permissions. The owner subsequently granted that copy's permissions; all three probes are available. Two attempts refused `targetChanged` at `baseline_windows`, before creating a window. A later attempt created a fresh origin-verified example.com window and its read-only refresh succeeded (43→44 controls). No reviewed browser action completed. Stop automation cleared the scope and the test copy was quit normally.
+
+The separate candidate's native fixture also stopped at `execute_native_text_and_press` with `staleObservation`, four preliminary checks passed and zero completed actions. A repeat waited for the exact fixture process to end before any CUA inspection and still refused. The earlier accepted-app fourteen-check pass remains evidence of that completed run, not a claim of repeated-run reliability. The candidate is not promoted. Harmless Safari interaction, changed-origin, cancelled-browser-scope, stale-window and cold/running repeatability acceptance remain incomplete. A successful navigation, refresh or policy test is not a full browser workflow pass.
 
 ## Permanent JARVIS storage: exact remaining administrative dependency
 
@@ -46,9 +48,21 @@ Approved unit SHA256: `8f6ec42c16bc38732ff6ad3b84d8d06f56e9f569ab688ae49f118a494
 
 The existing signed-in ZimaOS dashboard was inspected read-only. Its supported web terminal showed a separate login prompt; no credentials or commands were entered. ZimaOS also provides [custom application import](https://www.zimaspace.com/docs/zimaos/app-store/paperless-ai-install). The current UI warned that only the first container in a multi-container Compose definition would be imported. Docker-managed storage is durable ext4, but this alone does not establish permission, loopback binding, resource limits or a protected model filesystem for a new app. No manifest was submitted and no container was installed.
 
-The dashboard route is a possible separately scoped deployment, not an authentication bypass or an accepted replacement for the approved service. A pinned image, single-container configuration, conversion/security validation, rollback and explicit approval would be required before applying it. The presumed versioned official image tag was not found; no substitute image was downloaded or deployed.
+The presumed versioned image tag was not found. A subsequent investigation identified an available official CPU image, pinned its exact digest, and prepared a one-container initial copy plus a final disk-only configuration. Eleven actual confined container checks passed in hosted CI, including a recreated container with no bootstrap mount. The owner explicitly approved the documented isolated deployment after residual shared-server risk was disclosed. It has **not been installed**: an operator UI step is pending because the native dashboard controls do not respond reliably to automated clicks. This does not bypass authorization or promote CI into server acceptance. See the [exact proposal, boundaries and rollback](JARVIS_ZIMAOS_PROPOSAL.md).
 
 The bounded existing action is for an already authorized administrator to authenticate the owner's **Complete approved JARVIS installation.command** privately in Terminal. Its offline syntax, argument parsing and installer/unit hash checks passed. Then verify only the dedicated service's stop/start, health, enablement, real inference, reconnection and Mac fallback. A whole-server reboot requires separate authorization. Do not promise boot persistence until installation and the stated checks pass.
+
+## Same-prompt model measurements before migration
+
+The exact installed application's adapters answered synthetic prompts through the existing temporary b12857 server runtime. No owner conversation or document was used. These measurements compare different model capacities and load states, **not the two machines' hardware speed**.
+
+| Prompt | JARVIS0.5B | Mac9B |
+|---|---|---|
+| 9×8 | 72;0.692s total,0.631s first text | 72;18.284s total,18.131s first text; reported model loading17.577s |
+| Next after2,4,6,8 | 10;0.756s total,0.691s first text | 10;0.941s total,0.823s first text |
+| Nyquist rate for25Hz, correctly spaced prompt | Incorrect: “10 Hz, Hz”;0.819s total,0.694s first text | Correct: “50 Hz”;0.578s total,0.499s first text |
+
+One earlier study prompt had a spacing typo and was excluded from the quality comparison; the corrected identical prompt above was rerun on both. Tiny outputs do not establish sustained throughput. This result supports retaining the stronger Mac9B model as the study default and labeling JARVIS0.5B for light chat. A new runtime needs its own post-install real-model check; no additional model was installed.
 
 ## Checksums, daily use and rollback
 

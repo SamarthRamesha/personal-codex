@@ -21,13 +21,14 @@
     "candidate_source": "cd9e30739c59e6e4798df57c4470a4f1f8295973",
     "candidate_policy_checks": 75,
     "candidate_ci": "success",
-    "candidate_live_acceptance": "PENDING: separate OS permission grant and real browser tests",
+    "candidate_live_acceptance": "NOT ACCEPTED: permissions granted; two baseline refusals, then fresh example.com and refresh passed; no reviewed browser action completed",
+    "candidate_native_repeat": "FAIL: staleObservation before actions, including a run without CUA during the fixture lifetime",
     "candidate_replaced_accepted_app": false
   },
   "persistent_jarvis": {
     "installed": false,
     "approved_system_service_blocker": "administrator authentication unavailable",
-    "zimaos_custom_app_route": "inspected, not submitted or installed; requires separately reviewed scope and approval",
+    "zimaos_custom_app_route": "reviewed isolated proposal approved by owner; eleven CI container checks passed; not installed, operator UI step pending",
     "real_server_reboot": "NOT TESTED"
   },
   "release": {
