@@ -4,6 +4,7 @@
 No credentials are embedded. The existing private bootstrap supplies the already
 verified model and dedicated token. Apply only after explicit scoped approval.
 """
+import argparse
 import json
 import re
 
@@ -78,9 +79,9 @@ exec chroot --userspec=999:{PRIVATE_GID} --groups={PRIVATE_GID} / /usr/bin/nice 
 '''
 
 
-def manifest():
+def manifest(persistent=False):
     script = bootstrap_script().replace('$', '$$')  # Compose expands $$ to literal shell $.
-    return {
+    result = {
         'name': NAME,
         'services': {NAME: {
             'image': IMAGE, 'platform': 'linux/amd64', 'container_name': NAME,
@@ -112,7 +113,15 @@ def manifest():
         'x-casaos': {'main': NAME, 'author': 'Personal Codex', 'category': 'Utilities',
                      'title': {'en_us': 'Personal Codex private inference'}},
     }
+    if persistent:
+        # After the first verified copy, update ONLY this app to remove its RAM
+        # source. Every runtime mount then lives on disk, including after reboot.
+        result['services'][NAME]['volumes'] = [result['services'][NAME]['volumes'][0]]
+    return result
 
 
 if __name__ == '__main__':
-    print(json.dumps(manifest(), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--persistent', action='store_true', help='Final configuration after successful protected copy')
+    args = parser.parse_args()
+    print(json.dumps(manifest(persistent=args.persistent), indent=2))

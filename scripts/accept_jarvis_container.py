@@ -131,9 +131,13 @@ def main():
                and list(info['NetworkSettings']['Networks']) == [network_name])
         record('restart_policy', host['RestartPolicy']['Name'] == 'unless-stopped')
         command(*base, 'down', '--timeout', '5')  # No volumes or persistent files removed.
-        source.rename(scratch / 'old-bootstrap'); source.mkdir(mode=0o755)
+        source.rename(scratch / 'old-bootstrap')
+        # Same app/data, final disk-only configuration: no RAM bootstrap mount.
+        service['volumes'] = [mount for mount in service['volumes'] if mount['target'] != '/bootstrap']
+        compose.write_text(json.dumps(spec))
         command(*base, 'up', '-d'); wait_ready()
-        record('recreated_container_uses_disk_without_bootstrap', True)
+        record('recreated_container_uses_disk_without_bootstrap',
+               not any(mount['Destination'] == '/bootstrap' for mount in inspect()['Mounts']))
         command(*base, 'down', '--timeout', '5')
         # An unknown nonempty target must be refused, never overwritten.
         guarded = scratch / 'unknown-existing'; guarded.mkdir(mode=0o755)
