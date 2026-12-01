@@ -507,6 +507,9 @@ class OpenAIStreamTransport:
                     on_text(text)
                 on_chunk(total)
                 if done:break
+        except ProviderTransportError:
+            if guard.reason:raise ProviderTransportError(guard.reason) from None
+            raise
         except (OSError, TimeoutError, HTTPException) as error:
             raise ProviderTransportError(guard.reason or f"Provider streaming failed: {type(error).__name__}")
         finally:
@@ -537,6 +540,7 @@ class OpenAIStreamTransport:
 
 ERROR_CLASSES = (
     ("tls", ("sslcertverificationerror", "certificate verify failed", "tls identity verification failed")),
+    ("unauthorised", ("ssh authentication failed", "ssh host identity verification failed", "ssh forwarding not authorised")),
     ("unreachable", ("connection failed", "connectionrefused", "name or service", "remotedisconnected", "connectionreseterror", "brokenpipeerror")),
     ("timeout", ("timed out", "timeout")),
     ("redirect", ("redirect",)),

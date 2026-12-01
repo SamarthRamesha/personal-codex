@@ -81,9 +81,46 @@ class SSHPipe:
         self.process = subprocess.Popen(['/usr/bin/ssh','-F','/dev/null','-T','-oBatchMode=yes',
             '-oStrictHostKeyChecking=yes','-oIdentitiesOnly=yes','-oForwardAgent=no','-oConnectTimeout=8',
             '-i',str(identity),'-W','127.0.0.1:8792',parsed.username+'@'+parsed.hostname],
-            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         self.readers=0;self.owner_open=True;self.terminated=False;self.lock=threading.RLock()
-        self.timer = threading.Timer(timeout,self.shutdown);self.timer.daemon=True;self.timer.start()
+        self.stderr_lock=threading.Lock();self.stderr_prefix=bytearray();self.stderr_done=threading.Event()
+        self.stderr_thread=threading.Thread(target=self._drain_stderr,name='private-ssh-diagnostic',daemon=True)
+        self.stderr_thread.start()
+        self.timed_out=False
+        self.timer = threading.Timer(timeout,self._timeout);self.timer.daemon=True;self.timer.start()
+    def _timeout(self):
+        self.timed_out=True;self.shutdown()
+    def _drain_stderr(self):
+        # SSH can mention private paths/host identities. Keep only a bounded
+        # in-memory prefix, drain the rest to avoid pipe deadlock, never log it.
+        try:
+            if self.process.stderr is not None:
+                while True:
+                    chunk=self.process.stderr.read(1024)
+                    if not isinstance(chunk,bytes) or not chunk:break
+                    with self.stderr_lock:
+                        self.stderr_prefix.extend(chunk[:max(0,8192-len(self.stderr_prefix))])
+        except (OSError,ValueError):pass
+        finally:self.stderr_done.set()
+    def sanitized_failure(self):
+        self.stderr_done.wait(.3)
+        with self.stderr_lock:text=bytes(self.stderr_prefix).decode('utf-8',errors='ignore').lower()
+        if any(word in text for word in ('host key verification failed','remote host identification has changed',
+                'no matching host key type','no matching key exchange method','no matching cipher')):
+            return 'JARVIS SSH host identity verification failed'
+        if any(word in text for word in ('permission denied','authentication failed','signing failed',
+                'error loading key','load key','no such identity','too many authentication failures')):
+            return 'JARVIS SSH authentication failed; check the existing SSH identity'
+        if 'administratively prohibited' in text:
+            return 'JARVIS SSH forwarding not authorised'
+        if self.timed_out or 'timed out' in text or 'timeout' in text:
+            return 'JARVIS SSH connection timed out'
+        if any(word in text for word in ('connection refused','no route to host','network is unreachable',
+                'could not resolve hostname','connection reset by peer')):
+            return 'JARVIS connection failed: SSH destination unreachable'
+        # Unknown failures are not evidence that authentication succeeded. Fail
+        # closed rather than silently treating every EOF/exit255 as an outage.
+        return 'JARVIS SSH session failed before a valid model response'
     def sendall(self, data):
         self.process.stdin.write(data);self.process.stdin.flush()
     def makefile(self,*args,**kwargs):
@@ -108,7 +145,8 @@ class SSHPipe:
             self.process.terminate()
             try:self.process.wait(timeout=.5)
             except subprocess.TimeoutExpired:self.process.kill();self.process.wait()
-        for stream in (self.process.stdin,self.process.stdout):
+        self.stderr_thread.join(timeout=.5)
+        for stream in (self.process.stdin,self.process.stdout,self.process.stderr):
             if stream:
                 try:stream.close()
                 except OSError:pass
@@ -125,6 +163,19 @@ class SSHConnection(http.client.HTTPConnection):
         super().__init__('127.0.0.1',8792,timeout=timeout)
         self.address=endpoint(address)
     def connect(self): self.sock=SSHPipe(self.address,self.timeout)
+    def request(self,*args,**kwargs):
+        try:return super().request(*args,**kwargs)
+        except (OSError,http.client.HTTPException):
+            if isinstance(self.sock,SSHPipe):
+                raise providers.ProviderTransportError(self.sock.sanitized_failure()) from None
+            raise
+    def getresponse(self):
+        pipe=self.sock
+        try:return super().getresponse()
+        except (OSError,http.client.HTTPException):
+            if isinstance(pipe,SSHPipe):
+                raise providers.ProviderTransportError(pipe.sanitized_failure()) from None
+            raise
 
 
 def catalogue(address, token, stop_check=None):
@@ -153,6 +204,9 @@ def catalogue(address, token, stop_check=None):
         names = [network_policy.model_tag(row["id" if ssh else "name"]) for row in rows if isinstance(row, dict)]
         if len(names) != len(rows) or len(names) != len(set(names)): raise ValueError("Invalid JARVIS model catalogue")
         return names
+    except providers.ProviderTransportError:
+        if guard.reason:raise providers.ProviderTransportError(guard.reason) from None
+        raise
     except ssl.SSLError:
         raise providers.ProviderTransportError('JARVIS TLS identity verification failed') from None
     except (OSError,http.client.HTTPException) as error:

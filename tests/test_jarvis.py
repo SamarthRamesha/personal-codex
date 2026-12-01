@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -25,6 +26,105 @@ ADDRESS = "https://jarvis.fixture.ts.net"
 
 class PeerPolicyTests(unittest.TestCase):
     def tearDown(self): jarvis.forget()
+
+    def ssh_error(self, diagnostic, *, automatic=False):
+        # A real local pipe, not an SSH attempt. Read the synthetic HTTP headers
+        # before exiting so request-write timing cannot hide the stderr failure.
+        code = ("import sys\n"
+                "for line in sys.stdin.buffer:\n"
+                " if line == b'\\r\\n': break\n"
+                f"sys.stderr.buffer.write({diagnostic!r});sys.stderr.flush();sys.exit(255)\n")
+        child = subprocess.Popen([sys.executable, '-c', code], stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        address = 'ssh://user@100.117.60.12'
+        try:
+            with patch.object(jarvis.subprocess, 'Popen', return_value=child) as launch:
+                if automatic:
+                    control = jarvis.AutoConnection(lambda: {'endpoint': address, 'token': TOKEN, 'auto_fallback': True},
+                                                    Mock(), threading.Event())
+                    control.refresh_once()
+                    result = jarvis.fallback_enabled({'endpoint': address})
+                else:
+                    with self.assertRaises(ValueError) as caught:
+                        jarvis.catalogue(address, TOKEN)
+                    result = str(caught.exception)
+                self.assertEqual(launch.call_count, 1, 'SSH failures must not automatically retry')
+                return result
+        finally:
+            if child.poll() is None: child.kill(); child.wait()
+            for stream in (child.stdin, child.stdout, child.stderr):
+                if stream: stream.close()
+
+    def test_ssh_authentication_failure_is_not_an_offline_model(self):
+        error = self.ssh_error(b'PRIVATE-IDENTITY-FIXTURE: Permission denied (publickey).\n')
+        self.assertEqual(providers.classify_provider_error(error), 'unauthorised')
+        self.assertNotIn('PRIVATE-IDENTITY-FIXTURE', error)
+
+    def test_ssh_host_verification_failure_is_not_an_offline_model(self):
+        error = self.ssh_error(b'PRIVATE-HOST-FIXTURE: Host key verification failed.\n')
+        self.assertEqual(providers.classify_provider_error(error), 'unauthorised')
+        self.assertNotIn('PRIVATE-HOST-FIXTURE', error)
+
+    def test_ssh_authentication_revokes_automatic_fallback(self):
+        self.assertFalse(self.ssh_error(b'Permission denied (publickey).\n', automatic=True))
+
+    def test_ssh_model_port_refusal_preserves_approved_offline_fallback(self):
+        message = b'channel 0: open failed: connect failed: Connection refused\n'
+        self.assertEqual(providers.classify_provider_error(self.ssh_error(message)), 'unreachable')
+        self.assertTrue(self.ssh_error(message, automatic=True))
+
+    def test_large_ssh_diagnostic_is_drained_without_disclosure(self):
+        error = self.ssh_error(b'Permission denied (publickey).\n' + b'PRIVATE-BANNER-FIXTURE' * 8192)
+        self.assertEqual(providers.classify_provider_error(error), 'unauthorised')
+        self.assertLess(len(error), 200)
+        self.assertNotIn('PRIVATE-BANNER-FIXTURE', error)
+
+    def test_unknown_ssh_failure_is_not_evidence_of_an_offline_model(self):
+        error = self.ssh_error(b'PRIVATE-UNKNOWN-FIXTURE\n')
+        self.assertEqual(providers.classify_provider_error(error), 'provider-error')
+        self.assertNotIn('PRIVATE-UNKNOWN-FIXTURE', error)
+        self.assertFalse(self.ssh_error(b'', automatic=True))
+
+    def test_ssh_forwarding_policy_denial_does_not_allow_fallback(self):
+        message = b'channel 0: open failed: administratively prohibited: open failed\n'
+        self.assertEqual(providers.classify_provider_error(self.ssh_error(message)), 'unauthorised')
+        self.assertFalse(self.ssh_error(message, automatic=True))
+
+    def silent_ssh_stream(self, *, cancel=False):
+        # The child behaves like a silent SSH pipe, without connecting anywhere.
+        child = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(30)'],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        stop = threading.Event()
+        timer = threading.Timer(.2, stop.set) if cancel else None
+        adapter = providers.OpenAIStreamTransport(timeout=5 if cancel else .25,
+            connection_factory=lambda host, port, timeout: jarvis.SSHConnection('ssh://user@100.117.60.12', timeout))
+        chunks = []
+        started = time.monotonic()
+        try:
+            with patch.object(jarvis.subprocess, 'Popen', return_value=child):
+                if timer: timer.start()
+                with self.assertRaises(providers.ProviderTransportError) as caught:
+                    adapter({'endpoint': 'http://127.0.0.1:8792/v1', 'kind': 'jarvis',
+                             'model': 'fixture', 'prompt': 'fixture', 'stop_check': stop.is_set,
+                             'on_text': chunks.append})
+            if cancel:
+                self.assertIn('cancelled', str(caught.exception).lower())
+            else:
+                self.assertEqual(providers.classify_provider_error(caught.exception), 'timeout')
+            self.assertLess(time.monotonic() - started, 2)
+            self.assertEqual(chunks, [])
+            self.assertIsNotNone(child.poll(), 'silent SSH child must be reaped')
+        finally:
+            if timer: timer.cancel()
+            if child.poll() is None: child.kill(); child.wait()
+            for stream in (child.stdin, child.stdout, child.stderr):
+                if stream: stream.close()
+
+    def test_silent_ssh_stream_timeout_is_bounded_and_reported(self):
+        self.silent_ssh_stream()
+
+    def test_silent_ssh_stream_cancellation_keeps_its_reason(self):
+        self.silent_ssh_stream(cancel=True)
 
     def test_only_plain_private_https_origin_is_accepted(self):
         self.assertEqual(jarvis.endpoint(ADDRESS + '/'), ADDRESS)

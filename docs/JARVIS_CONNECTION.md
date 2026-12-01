@@ -2,6 +2,12 @@
 
 > Current result: [1 December combined-app acceptance](MAC_JARVIS_ACCEPTANCE_2026_12_01.md) supersedes earlier pending native/GUI status. Historical measurements below remain scoped to their original builds.
 
+## Integration-branch reliability update — 1 December
+
+The backend now distinguishes SSH authentication, server-identity verification and forwarding-policy denials from an unavailable model port. Those security failures revoke automatic fallback consent; an ordinary unreachable model still permits previously approved Mac fallback. Unknown SSH failures stop with a generic error rather than silently switching computers. Private SSH diagnostic text is drained into bounded process memory and never returned to the UI or written to logs.
+
+Nine new local-process regressions cover those distinctions, large diagnostic output, cancellation and timeout cleanup without making failed SSH login attempts. All 52 focused JARVIS/provider tests passed with local HTTP fixtures enabled. These source changes do **not** change the already accepted installed app at `14bedbc` or establish permanent JARVIS deployment. Use the current acceptance report for actual installed results.
+
 ## Actual server result
 
 The owner approved a temporary, nonroot deployment. JARVIS now runs official llama.cpp b12857 CPU binaries and the official Qwen2.5-0.5B-Instruct Q4_K_M model. A real application-adapter request streamed “6 multiplied by 7 equals 42.” It delivered ten text chunks in 0.963 seconds; first text arrived in 0.673 seconds. This is real server inference, not a mocked model response or a CI claim.
