@@ -1,0 +1,27 @@
+name: Verify isolated JARVIS container proposal
+on:
+  workflow_dispatch:
+  push:
+    branches: [personal-codex/codex-integration]
+    paths:
+      - scripts/jarvis_zimaos_app.py
+      - scripts/accept_jarvis_container.py
+      - .github/workflows/jarvis-container.yml
+permissions:
+  contents: read
+jobs:
+  synthetic-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate pinned image, protected bootstrap and isolated network
+        run: python3 scripts/accept_jarvis_container.py --ci-docker --output "$RUNNER_TEMP/container-evidence.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: synthetic-container-evidence
+          path: ${{ runner.temp }}/container-evidence.json
+          if-no-files-found: warn
