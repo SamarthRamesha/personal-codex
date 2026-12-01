@@ -1,5 +1,7 @@
 # Mac + JARVIS Daily release — 30 November 2026
 
+> Current result: [1 December combined-app acceptance](MAC_JARVIS_ACCEPTANCE_2026_12_01.md) supersedes earlier pending native/GUI status. Historical measurements below remain scoped to their original builds.
+
 The combined Daily app supports real local Mac work and selectable private JARVIS inference. **The permanent two-computer deployment is incomplete:** administrator authentication is unavailable for the already-approved protected-storage/service installation. The temporary server model disappears on a JARVIS reboot. Mac study/chat/coding remains independent.
 
 ## Open and use it

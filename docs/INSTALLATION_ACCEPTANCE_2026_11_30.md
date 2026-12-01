@@ -1,5 +1,7 @@
 # Installed Daily acceptance — 30 November 2026
 
+> Current result: [1 December combined-app acceptance](MAC_JARVIS_ACCEPTANCE_2026_12_01.md) supersedes earlier pending native/GUI status. Historical measurements below remain scoped to their original builds.
+
 The everyday installation uses the verified ARM64 `eff0b00eda033701671672f9384a194ed6ba0bd0` build, version 0.2.0, in `~/Applications/Personal Codex Daily.app`. [CI checkpoint](https://github.com/SamarthRamesha/personal-codex/actions/runs/46345685698) passed. A separately signed diagnostic candidate is under investigation; it is not a replacement release.
 
 ## Requirements and observed results

@@ -1,5 +1,7 @@
 # Daily acceptance — 30 November 2026
 
+> Current result: [1 December combined-app acceptance](MAC_JARVIS_ACCEPTANCE_2026_12_01.md) supersedes earlier pending native/GUI status. Historical measurements below remain scoped to their original builds.
+
 This is an ARM64 integration candidate tested with disposable profiles and authored study documents. The installed owner app, its profile, the approved Automation Preview, main and JARVIS were preserved. Exact release commit, CI run and archives are identified by the integration artifact; no stable-main release is implied.
 
 ## Execution capabilities

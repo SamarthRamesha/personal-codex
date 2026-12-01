@@ -6,14 +6,14 @@ A private AI assistant for your Mac. Chat with an installed Ollama model, study 
 
 **Mac + JARVIS:** real CPU inference now works on the owner's server through verified SSH, alongside the Mac's local Ollama. The integration adds automatic private reconnection, streamed answers, saved computer attribution and guarded Mac fallback, including app startup during a real model outage. The server runtime is currently temporary across reboots: the approved permanent installer is blocked by unavailable administrator authentication. See [the release guide](docs/MAC_JARVIS_RELEASE_2026_11_30.md) and [connection evidence and limits](docs/JARVIS_CONNECTION.md).
 
-**Current integration status — 30 November 2026:** Daily is installed on the ARM64 Mac. Actual Qwen chat, table/code/math rendering and follow-up context passed. The original preserved Daily passed 12 native automation/OCR checks; the separate combined app has its own acceptance and permission status in the release guide. Packaged study/coding, restart, attachment isolation and recovery checks also passed. Safari navigation can succeed while page verification fails; its repair and broader GUI acceptance remain open. [Installed acceptance and limits](docs/INSTALLATION_ACCEPTANCE_2026_11_30.md) · [Earlier repair evidence](docs/DAILY_ACCEPTANCE.md)
+**Current integration status — 1 December 2026:** The exact installed Mac + JARVIS app passed all 14 real native/OCR checks, real Mac and server follow-ups, saved-history recovery after restart, 27 live study checks and independently tested coding delivery. Its published ARM64 archive matches the installed app. Safari interaction remains unaccepted; its separate repair candidate has passing CI but needs its own live acceptance. Permanent JARVIS storage/startup remains blocked. [Current acceptance and remaining work](docs/MAC_JARVIS_ACCEPTANCE_2026_12_01.md) · [Earlier repair evidence](docs/DAILY_ACCEPTANCE.md)
 
 ## Start here
 
 - [Install and use Personal Codex Daily](docs/DAILY_USE.md) — double-click the ARM64 candidate, start a chat, or attach a study file.
 - [Getting started](docs/GETTING_STARTED.md) — run the prepared Mac app or build from source.
 - [What works and what remains](docs/IMPLEMENTATION_MATRIX.md) — current evidence and limits.
-- [Mac automation preview](docs/MAC_AUTOMATION.md) — reviewed cross-app controls; actual UI acceptance pending.
+- [Mac automation](docs/MAC_AUTOMATION.md) — reviewed controls; native fixture/OCR accepted, broader app and Safari compatibility still limited.
 - [Mac actions](docs/MAC_ACTIONS.md) — applications, documents and Finder, with one-use review.
 - [Home-server integration](DEPLOYMENT.md) — architecture, required controls and deployment gates.
 - [Documentation index](docs/README.md) — developer, security and operations guides.
@@ -32,7 +32,7 @@ A private AI assistant for your Mac. Chat with an installed Ollama model, study 
 | Local inference | Existing Ollama models; no silent cloud fallback or automatic model downloads |
 | Private JARVIS inference | Real SSH-connected light model, automatic discovery, attribution and guarded Mac fallback; permanent server startup blocked by administrator authentication |
 
-Mac actions currently open destinations. They do **not** click through arbitrary applications, read your screen, type into other apps, run arbitrary system commands or autonomously operate every Mac workflow. The separate [Mac automation preview](docs/MAC_AUTOMATION.md) now implements bounded native controls and local plan review, but real UI acceptance is still pending. Those capabilities are not implied by the opening panel.
+Mac actions open destinations. The separate **Mac automation** panel implements selected-window inspection, reviewed native input and local screen reading. Its 14 real disposable-window checks passed in the combined Daily app. This bounded acceptance does not establish compatibility with every application or unrestricted autonomous workflows; Safari remains unaccepted. See the [current evidence and limits](docs/MAC_JARVIS_ACCEPTANCE_2026_12_01.md).
 
 ## Run on the prepared Mac
 
