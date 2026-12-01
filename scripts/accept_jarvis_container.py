@@ -114,10 +114,12 @@ def main():
         normalized = json.loads(command(*base, 'config', '--format', 'json'))
         normalized_service = next(iter(normalized['services'].values()))
         record('compose_loopback_binding', normalized_service['ports'][0]['host_ip'] == '127.0.0.1')
-        record('compose_preserves_shell_dollars', '$expected' in normalized_service['entrypoint'][2]
-               and '$$expected' not in normalized_service['entrypoint'][2])
         command(*base, 'up', '-d'); wait_ready()
         info = inspect(); host = info['HostConfig']
+        # `compose config` can escape dollars again for round-trip serialization.
+        # Check the actual container command, not that intermediate representation.
+        actual_script = info['Config']['Entrypoint'][2]
+        record('container_preserves_shell_dollars', '$expected' in actual_script and '$$expected' not in actual_script)
         record('actual_nonroot_zero_capabilities_and_protected_data', 'capabilities0 no-new-privileges1 protected-data1' in command(*base, 'logs', '--no-color'))
         record('read_only_and_no_privileged_mode', host['ReadonlyRootfs'] and not host['Privileged'])
         record('actual_resource_limits', host['Memory'] == 1536*1024*1024 and host['MemorySwap'] == host['Memory']
