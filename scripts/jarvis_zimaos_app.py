@@ -4,7 +4,6 @@
 No credentials are embedded. The existing private bootstrap supplies the already
 verified model and dedicated token. Apply only after explicit scoped approval.
 """
-import hashlib
 import json
 import re
 
@@ -105,7 +104,11 @@ def manifest():
                             'interval': '30s', 'timeout': '5s', 'retries': 3, 'start_period': '60s'},
             'logging': {'driver': 'json-file', 'options': {'max-size': '10m', 'max-file': '2'}},
         }},
-        'networks': {'inference_private': {'name': NAME + '-private', 'driver': 'bridge', 'internal': True}},
+        # Docker's internal-only bridge does not publish the host loopback endpoint
+        # needed by SSH forwarding. Use a separate bridge with ONLY a loopback
+        # publication. Default bridge egress remains available; do not call this
+        # an outbound firewall or join an existing family application's network.
+        'networks': {'inference_private': {'name': NAME + '-private', 'driver': 'bridge', 'internal': False}},
         'x-casaos': {'main': NAME, 'author': 'Personal Codex', 'category': 'Utilities',
                      'title': {'en_us': 'Personal Codex private inference'}},
     }

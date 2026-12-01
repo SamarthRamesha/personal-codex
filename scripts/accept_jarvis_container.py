@@ -127,7 +127,7 @@ def main():
         record('actual_loopback_only_publish', host['PortBindings']['8792/tcp'] == [{'HostIp': '127.0.0.1', 'HostPort': '8792'}])
         network_name = unique + '-private'
         network = json.loads(command('docker', 'network', 'inspect', network_name))[0]
-        record('dedicated_internal_bridge', network['Internal'] and network['Driver'] == 'bridge'
+        record('dedicated_bridge_with_loopback_publish', not network['Internal'] and network['Driver'] == 'bridge'
                and list(info['NetworkSettings']['Networks']) == [network_name])
         record('restart_policy', host['RestartPolicy']['Name'] == 'unless-stopped')
         command(*base, 'down', '--timeout', '5')  # No volumes or persistent files removed.
