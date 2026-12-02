@@ -1,5 +1,7 @@
 # Mac + JARVIS acceptance — 1 December 2026
 
+> Follow-up, 2 December: [current owner handoff](OWNER_HANDOFF.md). The importer was reached, but full critical-setting verification failed, so installation stopped before Install. A current-source real-model JARVIS/Mac recovery run passed ten checks. Safari again refused window identity and remains unsupported. The accepted installed app below was preserved.
+
 Use **Personal Codex Daily (Mac + JARVIS).app**. The accepted ARM64 application is source **14bedbc716d05d999702193a0ec26ea4954b833f**, version 0.2.0, bundle build 3. The older Daily and Automation Preview remain preserved. The separately named Safari Acceptance app is a diagnostic candidate, not the everyday app.
 
 [Download the accepted app and matching source](https://github.com/SamarthRamesha/personal-codex/releases/tag/personal-codex-daily-2026-11-30-14bedbc) · [Accepted app CI](https://github.com/SamarthRamesha/personal-codex/actions/runs/46453853971) · [Machine-readable acceptance](acceptance/2026-12-01-mac-jarvis.json)

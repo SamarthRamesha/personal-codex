@@ -4,11 +4,13 @@
 
 A private AI assistant for your Mac. Chat with an installed Ollama model, study local files, and review changes to coding projects. Your conversations stay available after you quit.
 
-**Mac + JARVIS:** real CPU inference works on the owner's server through verified SSH, alongside the Mac's local Ollama. The integration adds automatic private reconnection, streamed answers, saved computer attribution and guarded Mac fallback, including app startup during a real model outage. The server runtime is still temporary across reboots. A reviewed, owner-approved [ZimaOS app deployment](docs/JARVIS_ZIMAOS_PROPOSAL.md) passed eleven confined CI checks; actual installation/verification awaits an operator UI step. The system-service alternative still requires administrator authentication. See [current acceptance](docs/MAC_JARVIS_ACCEPTANCE_2026_12_01.md) and [connection behavior](docs/JARVIS_CONNECTION.md).
+**Mac + JARVIS:** real CPU inference works on the owner's server through verified SSH, alongside the Mac's local Ollama. The integration adds automatic private reconnection, streamed answers, saved computer attribution and guarded Mac fallback, including app startup during a real model outage. The server runtime is still temporary across reboots. A reviewed, owner-approved [ZimaOS app deployment](docs/JARVIS_ZIMAOS_PROPOSAL.md) passed eleven confined CI checks; actual installation is blocked because the supported import conversion did not expose the complete critical settings for verification. The system-service alternative still requires administrator authentication. See [current acceptance](docs/MAC_JARVIS_ACCEPTANCE_2026_12_01.md) and [connection behavior](docs/JARVIS_CONNECTION.md).
 
-**Current integration status — 1 December 2026:** The exact installed Mac + JARVIS app passed all 14 real native/OCR checks, real Mac and server follow-ups, saved-history recovery after restart, 27 live study checks and independently tested coding delivery. Its published ARM64 archive matches the installed app. Safari interaction remains unaccepted; its separate repair candidate has passing CI but needs its own live acceptance. Permanent JARVIS storage/startup remains blocked. [Current acceptance and remaining work](docs/MAC_JARVIS_ACCEPTANCE_2026_12_01.md) · [Earlier repair evidence](docs/DAILY_ACCEPTANCE.md)
+**Current integration status — 2 December 2026:** The exact installed Mac + JARVIS app passed all 14 real native/OCR checks, real Mac and server follow-ups, saved-history recovery after restart, 27 live study checks and independently tested coding delivery. Its published ARM64 archive matches the installed app. Safari automation remains unsupported: the separate candidate again refused window identity before any reviewed action. Permanent JARVIS storage/startup remains blocked. The newer source passed ten real JARVIS/Mac recovery checks; it has not replaced the accepted installed app. [Current acceptance and remaining work](docs/MAC_JARVIS_ACCEPTANCE_2026_12_01.md) · [Earlier repair evidence](docs/DAILY_ACCEPTANCE.md)
 
 ## Start here
+
+- [Owner handoff — exact app, verification and remaining blockers](docs/OWNER_HANDOFF.md).
 
 - [Install and use Personal Codex Daily](docs/DAILY_USE.md) — double-click the ARM64 candidate, start a chat, or attach a study file.
 - [Getting started](docs/GETTING_STARTED.md) — run the prepared Mac app or build from source.
@@ -30,7 +32,7 @@ A private AI assistant for your Mac. Chat with an installed Ollama model, study 
 | Dependencies | Review exact locked npm packages, confirm downloads, install with lifecycle scripts disabled |
 | Development preview | Review a declared plain-Node entry; start/stop one owned loopback listener |
 | Local inference | Existing Ollama models; no silent cloud fallback or automatic model downloads |
-| Private JARVIS inference | Real SSH-connected light model, automatic discovery, attribution and guarded Mac fallback; permanent server startup blocked by administrator authentication |
+| Private JARVIS inference | Real SSH-connected light model, automatic discovery, attribution and guarded Mac fallback; permanent server startup blocked by unverified import conversion/admin authentication |
 
 Mac actions open destinations. The separate **Mac automation** panel implements selected-window inspection, reviewed native input and local screen reading. Its 14 real disposable-window checks passed in the combined Daily app. This bounded acceptance does not establish compatibility with every application or unrestricted autonomous workflows; Safari remains unaccepted. See the [current evidence and limits](docs/MAC_JARVIS_ACCEPTANCE_2026_12_01.md).
 
@@ -64,7 +66,7 @@ The Python backend owns approvals, persistence and task state. The native bridge
 
 ## Verification
 
-Current Mac regression: **505 passed, 5 skipped, 510 discovered**. Frontend: **101 passed** plus TypeScript/Vite build. Native Rust: **17 passed, one ignored**. Integration [CI #129](https://github.com/SamarthRamesha/personal-codex/actions/runs/46147661571) passed all jobs. Hosted tests use scripted inference; installed-model and GUI evidence is recorded separately.
+Current local backend regression on 2 December: **571 passed, 5 skipped, 576 discovered**. The newer source also passed ten real-model JARVIS/Mac fallback/recovery checks on synthetic conversations. [Exact repaired-source CI](https://github.com/SamarthRamesha/personal-codex/actions/runs/46813288206) tracks backend, frontend and ARM64 packaging separately. Hosted inference is scripted; actual installed-app and server evidence is recorded in the [owner handoff](docs/OWNER_HANDOFF.md). A green source build is not installed automation or permanent-server acceptance.
 
 Real qwen3.5:9b repair and a web calculator from supplied manifest/independent tests passed. Actual desktop settings, opening proposal/cancel, dependency installation, preview readiness and chat controls were exercised. Product cross-app automation still requires owner permission/acceptance; no universal coding or system-automation success is claimed. [Acceptance inventory](docs/PRODUCT_COMPLETION.md)
 

@@ -15,7 +15,7 @@ For a matching download, use the [accepted ARM64 release and source](https://git
 7. **After a server reboot.** The original temporary runtime disappears and has no autostart. Permanent startup is a separately reviewed installation; check the latest release's actual server acceptance before relying on it. [Current deployment proposal and verification gates](JARVIS_ZIMAOS_PROPOSAL.md). Do not reboot the family server merely to troubleshoot Personal Codex.
 8. **If opening fails.** Keep the error message. Quit only the failing Daily instance and reopen the accepted app; if another older Daily owns the same backend port, quit that instance first. Do not remove the data folder or reset permissions as a first step. For recovery, use **Settings & connection → Create verified database snapshot** and restore into a separate location. Back up external projects/original documents separately. The saved private server credential is separate from a database snapshot. [Recovery instructions](RECOVERY.md)
 
-The Mac automation panel requires this exact app's owner-granted permissions. Its fourteen real native/OCR fixture checks passed. Safari is still limited: successful fresh-window creation or refresh does not prove that a reviewed browser action completed. Keep macOS security controls enabled.
+The Mac automation panel requires this exact app's owner-granted permissions. Its fourteen real native/OCR fixture checks passed. Safari automation is currently unsupported and fails closed when its window cannot be verified. Successful fresh-window creation or refresh does not prove that a reviewed browser action completed. Keep macOS security controls enabled.
 
 ## Developer candidates and local builds
 
