@@ -9,6 +9,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -30,30 +31,35 @@ class PeerPolicyTests(unittest.TestCase):
     def ssh_error(self, diagnostic, *, automatic=False):
         # A real local pipe, not an SSH attempt. Read the synthetic HTTP headers
         # before exiting so request-write timing cannot hide the stderr failure.
-        code = ("import sys\n"
+        code = ("import pathlib,sys\n"
                 "for line in sys.stdin.buffer:\n"
                 " if line == b'\\r\\n': break\n"
-                f"sys.stderr.buffer.write({diagnostic!r});sys.stderr.flush();sys.exit(255)\n")
-        child = subprocess.Popen([sys.executable, '-c', code], stdin=subprocess.PIPE,
-                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        address = 'ssh://user@100.117.60.12'
-        try:
-            with patch.object(jarvis.subprocess, 'Popen', return_value=child) as launch:
-                if automatic:
-                    control = jarvis.AutoConnection(lambda: {'endpoint': address, 'token': TOKEN, 'auto_fallback': True},
-                                                    Mock(), threading.Event())
-                    control.refresh_once()
-                    result = jarvis.fallback_enabled({'endpoint': address})
-                else:
-                    with self.assertRaises(ValueError) as caught:
-                        jarvis.catalogue(address, TOKEN)
-                    result = str(caught.exception)
-                self.assertEqual(launch.call_count, 1, 'SSH failures must not automatically retry')
-                return result
-        finally:
-            if child.poll() is None: child.kill(); child.wait()
-            for stream in (child.stdin, child.stdout, child.stderr):
-                if stream: stream.close()
+                "sys.stderr.buffer.write(pathlib.Path(sys.argv[1]).read_bytes());sys.stderr.flush();sys.exit(255)\n")
+        # Linux limits each argv entry independently. Keep the large synthetic
+        # banner out of `python -c` so the test actually reaches the SSH reader.
+        with tempfile.TemporaryDirectory(prefix='codex-ssh-fixture-') as scratch:
+            diagnostic_path = os.path.join(scratch, 'diagnostic.bin')
+            with open(diagnostic_path, 'wb') as stream: stream.write(diagnostic)
+            child = subprocess.Popen([sys.executable, '-c', code, diagnostic_path], stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            address = 'ssh://user@100.117.60.12'
+            try:
+                with patch.object(jarvis.subprocess, 'Popen', return_value=child) as launch:
+                    if automatic:
+                        control = jarvis.AutoConnection(lambda: {'endpoint': address, 'token': TOKEN, 'auto_fallback': True},
+                                                        Mock(), threading.Event())
+                        control.refresh_once()
+                        result = jarvis.fallback_enabled({'endpoint': address})
+                    else:
+                        with self.assertRaises(ValueError) as caught:
+                            jarvis.catalogue(address, TOKEN)
+                        result = str(caught.exception)
+                    self.assertEqual(launch.call_count, 1, 'SSH failures must not automatically retry')
+                    return result
+            finally:
+                if child.poll() is None: child.kill(); child.wait()
+                for stream in (child.stdin, child.stdout, child.stderr):
+                    if stream: stream.close()
 
     def test_ssh_authentication_failure_is_not_an_offline_model(self):
         error = self.ssh_error(b'PRIVATE-IDENTITY-FIXTURE: Permission denied (publickey).\n')
