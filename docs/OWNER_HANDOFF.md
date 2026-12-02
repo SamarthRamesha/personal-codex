@@ -1,68 +1,71 @@
-# Personal Codex owner handoff — 2 December 2026
+# Open and use Personal Codex
 
-**Use the existing Personal Codex Daily (Mac + JARVIS) app. The two-computer chat system works, but permanent JARVIS startup is BLOCKED and Safari automation is unsupported. This is not a completed permanent-server release.**
+## The recommended installed Mac app — 2 December 2026
 
-## Which app to open
+Open **`/Users/macbramesha/Applications/Personal Codex.app`**.
 
-`/Users/macbramesha/Applications/Personal Codex Daily (Mac + JARVIS).app`
+Version **0.2.0, build 4**, Apple Silicon ARM64. Exact application source: **8e6bbbb609e08fc75fffbc155716baad5f62e5e0**. This updated installed app includes the verified SSH authentication, identity, stalled-response deadline and cancellation fixes. The earlier combined Daily app remains untouched for rollback.
 
-Accepted ARM64 build: **0.2.0, build 3**, source **14bedbc716d05d999702193a0ec26ea4954b833f**. [Accepted app and matching source](https://github.com/SamarthRamesha/personal-codex/releases/tag/personal-codex-daily-2026-11-30-14bedbc) · [Its successful CI](https://github.com/SamarthRamesha/personal-codex/actions/runs/46453853971).
+[Download the tested Mac release and exact source](https://github.com/SamarthRamesha/personal-codex/releases/tag/personal-codex-2026-12-02-8e6bbbb) · [Passing backend/frontend/native CI for that source](https://github.com/SamarthRamesha/personal-codex/actions/runs/46828443222) · [Acceptance receipt](acceptance/2026-12-02-mac-release.json).
 
-The original Daily, Automation Preview, working combined app and their permissions remain preserved. The separate Safari Acceptance app is a diagnostic copy, not the recommended app. The working app is locally signed, not notarized; keep macOS protections enabled.
-
-| Download | SHA256 |
-|---|---|
-| Accepted ARM64 app archive | `9d98374cc784eef5dafc7f172b708f68ba8dd27f5c5d2f2f6695b98b8e997b16` |
-| Matching accepted source archive | `94204bb75ea578bc6faaed357e2d69e1258a46ef20f59ba152cf1c585548bcf0` |
-
-## What is actually verified
-
-| Workflow | Status | Evidence and limits |
-|---|---|---|
-| Installed Mac chat, saved conversations and normal quit/restart | **PASS** | Actual GUI on 1 December: Mac follow-up 50→100 Hz; JARVIS 72→144; both saved histories and model/computer labels reopened. |
-| Private server inference and automatic connection | **PASS** | Actual temporary JARVIS model, verified SSH and dedicated inference authentication. Earlier installed startup/recovery checks passed. |
-| Current source: JARVIS → Mac fallback → JARVIS | **PASS** | Ten real-model API checks on 2 December; only the client outage was simulated. Saved attribution remained JARVIS/Mac/JARVIS. No server service was stopped. |
-| Installed PDF/PPTX/DOCX/TXT/Markdown study | **PASS** | 27 real-model checks on 1 December, including grounded follow-up, quiz, cancellation, isolation, snapshots and separate restore. Not universal document fidelity. |
-| Installed coding workflow | **PASS** | Bounded calculator repair, independent tests and reviewed delivery; six checks on 1 December. Not arbitrary-project certification. |
-| Installed native automation/OCR | **PASS**, bounded | One completed 14-check disposable-window run. Repeated-run reliability is not established; the separate candidate later refused stale observations. |
-| Safari browser workflows | **FAIL / unsupported** | The separate candidate refused window identity again on 2 December. No reviewed action executed. Scope stopped and diagnostic app quit. Guards were preserved. |
-| SSH authentication/timeout reporting in the accepted installed app | **NOT UPDATED** | The integration-source repair is not installed. An SSH sign-in or identity failure can still look like an outage and use already consented Mac fallback; inspect the answer’s computer label. |
-| Permanent JARVIS storage and container startup | **BLOCKED** | No container installed. The import conversion could not be fully verified before installation. Temporary runtime remains in RAM-backed storage. |
-| Whole-server reboot recovery | **NOT TESTED** | No reboot was authorized or performed. |
-| Owner's personal documents/projects | **NOT TESTED** | Acceptance used synthetic data; no owner conversations or family backups were inspected. |
-
-## Newer source and CI
-
-Integration checkpoint **6373cf2e1de4174b21d633480d6358b256a3d81f** contains the SSH error repair, portable Linux fixture and stalled-response deadline repair. [Exact CI](https://github.com/SamarthRamesha/personal-codex/actions/runs/46820101065). It is **not installed in the accepted app above**. All three hosted jobs passed: backend, frontend and native ARM64 packaging. Its development artifact is a separate candidate, not accepted installed-Mac or persistent-server evidence.
-
-The preceding c5130db failed Linux before its large-output test could start: a synthetic diagnostic exceeded Linux's per-argument limit. The same bytes now travel through an automatically cleaned temporary file. Production SSH behavior was not weakened. All 23 focused policy tests and 53 connection/provider tests passed; the complete local backend run passed 572 of 577, with five explicitly skipped. The source repair distinguishes authentication/identity/forwarding denials from ordinary outages, keeps private SSH details out of reports and retains cancellation/timeout cleanup. A second regression reproduced HTTP headers followed by silence being mislabeled as an incomplete response. The stream guard now preserves its elapsed total timeout without extending the budget.
+**The Mac release has passed essential installed acceptance. The whole Mac + permanent-server vision is not finished:** JARVIS currently works through a temporary model, permanent startup is blocked by unavailable legitimate administrator authentication, and Safari automation remains unsupported. This is an integration prerelease; stable `main` was not changed.
 
 ## Everyday use
 
-1. Open the accepted combined Daily app normally. Its launcher starts its local backend. Normal inference uses installed local models and needs no paid AI service.
-2. Choose **Mac · study & conversation → qwen3.5:9b** for university work. Choose **Mac · coding** for projects. The small JARVIS 0.5B model is for light chat; it answered a study question incorrectly in the same-prompt comparison.
-3. For JARVIS, keep Tailscale connected and the existing SSH identity usable. Previously consented private settings reconnect automatically. Wait for **JARVIS ready**, then choose **JARVIS · light chat**. Each answer identifies the model and computer that generated it.
-4. Choose **Attach file**, select your notes, and ask about a specific page or slide. Inspect the extracted text. Ask for a worked example or a quiz that waits for your answer. Scanned PDFs need OCR/text export; compare complicated equations with the original.
-5. Reopen saved conversations from the sidebar. Search, rename, pin or archive them as needed. Quit normally; do not delete the profile to troubleshoot.
-6. For coding, open/register a project or create a disposable project under the private Projects folder. Describe a bounded task, review proposed changes, run the project's independent tests and review the delivery. Preserve your own Git history and files.
-7. When JARVIS is unavailable, choose the Mac. Previously approved automatic fallback applies only before any answer text on an unreachable/timeout failure. Cancellation and partial answers do not silently switch computers. The installed 14bedbc app predates the improved SSH error classification: a failed SSH sign-in/identity check may look like an outage and use previously consented Mac fallback. Check the answer’s computer label or select Mac explicitly. The repaired source distinguishes these cases, but has not replaced this app. Discovery does not replay questions.
+1. Double-click **Personal Codex.app**. It starts its bundled backend and uses the existing local model installation. Daily use needs no ChatGPT Plus, Codex, Freebuff or paid API.
+2. Keep **Mac · study & conversation → qwen3.5:9b** selected for university work and explanations. The provider picker identifies which computer answers. Use **Mac · coding** for demanding project work.
+3. For light server chat, keep Tailscale connected and your existing SSH identity usable. Wait for **JARVIS ready**, then choose **JARVIS · light chat**. Every answer records its actual computer and model. The small server model is less capable; it is not the study default.
+4. Use **Attach file**, choose your document and wait for extraction. Ask about a specific page or slide, request a worked example or ask for a quiz. Check extracted formulas and cited passages against the original. Textless/scanned PDFs need text/OCR export first. Models can still make mistakes.
+5. Use the conversation sidebar to reopen, search, rename, pin or archive chats. They remain after quitting. Select a project and type **remember project decision: ...** to review and save a project note. Inspect project memory in Workspace.
+6. For coding, create or register an approved project, describe a bounded task, review the scope and proposed changes, run independent tests and review delivery. The app preserves conflicting user edits; do not approve unrelated file access.
+7. Use **Mac automation** for a selected window only. Refresh permissions, choose the window, inspect it and review the proposed action before running it. Keep the target stable while a plan runs. Changed windows, stale observations and cancellation deliberately stop execution. Screen capture/OCR is opt-in. **Safari automation is unsupported in this release; do not rely on that workflow or weaken identity checks.** Other browser/app compatibility is not universally certified.
+8. Quit normally before opening another Daily version. Multiple copies should not compete for the default local backend port. A default launch uses the existing `~/Library/Application Support/Personal Codex Daily` profile; the update does not move or replace it. Acceptance used disposable profiles rather than reading owner conversations.
 
-## JARVIS installation and restart
+## What passed in this exact installed app
 
-The current runtime is temporary llama.cpp b12857 with Qwen2.5 0.5B, listening only on server `127.0.0.1:8792`. The Mac reaches it through strict authenticated SSH forwarding; no public/LAN inference port or Mac listening tunnel is created.
+| Area | Evidence |
+|---|---|
+| Real Mac GUI chat | Qwen3.5 9B streamed the correct 70 Hz Nyquist answer and a contextual 140 Hz follow-up. |
+| Real JARVIS GUI chat | Server returned 42 in about 0.5 seconds, correctly attributed to JARVIS. This was a real SSH-connected model. |
+| Conversation recovery | Two normal quit/reopen cycles; saved answers, project registration and model/computer labels persisted. Automatic private JARVIS discovery resumed. |
+| Study GUI | Native picker imported synthetic PPTX; answer used slide 15, calculated 50 Hz and cited filename/slide. |
+| Memory and snapshot GUI | Explicit reviewed project decision saved, retrieved after full restart; verified snapshot count increased from zero to one. |
+| Native controls and OCR | All three permissions available before/after restart; **two complete 14-check real disposable-window passes**. One intervening run was invalidated by a test-wait path mistake and possible UI focus interference; it stopped safely and is retained in the receipt. No production guard was relaxed. |
+| Packaged regression | 53 connection/provider checks; authentication/host identity/forwarding failures do not masquerade as an ordinary outage. Cancellation, partial output and timeouts retain their policies. |
+| Packaged real-model study | 27 checks: PDF/PPTX/DOCX/TXT/Markdown, attribution, follow-up, quiz, stop, isolation and separate restore. This does not certify every document or every answer's accuracy. |
+| Packaged coding | Six real-model repair/delivery checks with independent tests; eight scripted cancellation/resume checks. Not arbitrary-project certification. |
+| Fallback and reconnection | Ten real Mac/JARVIS checks: actual server answer → actual Mac fallback during client-only simulated outage → actual server answer. No server service was stopped. |
+| Startup and cleanup | 12 saved-connection backend checks plus 12 final installed-app lifecycle checks, including parent-exit cleanup and persisted history. Existing Ollama remained live. |
+| Recovery | Four memory/isolation/snapshot/new-destination-restore checks; original data preserved. |
+| Packaging | All 49 archived regular app entries match installation. Deep strict signing verified after real use. Exact source CI passed backend, frontend and native packaging. |
 
-The **proposed**, not installed, container is `personal-codex-inference`; proposed disk storage is `/DATA/PersonalCodex`, with a dedicated network, one CPU quota, 1536 MiB, 32 tasks, protected model/token and a nonroot inference process. Its normal bridge permits outbound connections. It is not an outbound firewall.
+The previous stale-observation failure did not recur in the completed runs. A root-cause repair is not claimed merely because these runs passed. The diagnostic code reports only disposable-fixture differences, never personal-window content. Broader application compatibility remains limited.
 
-The importer displayed a blank Network field and did not expose the complete critical settings for comparison. Installation stopped before Install, the draft closed, and the temporary model was not stopped. [Exact proposal, conversion blocker and rollback](JARVIS_ZIMAOS_PROPOSAL.md). Reopening Import alone does not resolve this gate. A supported full-configuration verification method or legitimate administrator authentication for the approved system-service alternative is required.
+## JARVIS: working now, permanent installation blocked
 
-There is currently **no installed Personal Codex container to stop or restart**. Do not select another application's controls. After a verified installation, only the exact Personal Codex app's Stop/Start controls may be used; the approved temporary-runtime rollback remains preserved. Never reboot the whole family server as a troubleshooting step. Temporary RAM storage does not survive a server reboot.
+Current inference is llama.cpp b12857 with Qwen2.5 0.5B, on server loopback port 8792 only. The app uses strict authenticated SSH forwarding and a dedicated inference credential; there is no public model endpoint. Your chats remain on the Mac. Previously consented automatic fallback can use Mac inference before an answer starts on an eligible unreachable/timeout failure; partial answers, cancellation and authentication/identity failures do not silently switch computers.
 
-## Backups, restore and failed launch
+**The runtime lives in RAM-backed `/var/tmp/Personal-Codex` and disappears after a server reboot. No reboot-persistent service is installed.** A whole-server reboot was neither authorized nor performed.
 
-Use **Settings & connection → Create verified database snapshot**. This integrity-checked snapshot covers stored conversations and attachment text. Back up original documents and external project files separately. The private saved JARVIS credential is separate from database snapshots; keep it private and outside Git.
+Read-only checks found ZimaOS 1.6.2, no writable protected durable application destination, no active user service manager/lingering, and `sudo -n -l` requiring a password. The reviewed old importer could not expose the complete isolation configuration before installation; repeating it would not resolve verification. Native YAML editing is a newer ZimaOS feature, and a whole-server OS upgrade is outside this application's scope. No family containers, storage permissions, networking or server services were changed.
 
-Restore a verified snapshot into a **new destination**, never over a live or newer database. The developer utility `scripts/restore_database.py` performs the no-overwrite restore; changing the active profile requires a separate reviewed switch. There is no one-click full-system restore claim. The optional encrypted recovery tool has a 64 MiB envelope limit and separate key custody. [Recovery procedure and limits](RECOVERY.md).
+The exact remaining owner-only dependency is an **authorized JARVIS administrator privately authenticating the already approved dedicated-service installer**. The prepared local wrapper is `outputs/jarvis-live-2026-11-30/Complete approved JARVIS installation.command` under the original task folder. No password guessing, Docker-group/socket access or privilege bypass was attempted. Before an administrator runs it, revalidate destination absence, installer/unit hashes, resources and current temporary-process identity; preserve all family storage. Review [the server proposal and rollback](JARVIS_ZIMAOS_PROPOSAL.md). Administrator authentication must stay out of chat.
 
-If opening fails, retain the error/log, quit only the failing Daily instance and reopen the accepted app. If an older Daily owns the backend port, quit that instance first. Keep the profile, models, snapshots and older working app. Do not reset macOS permissions, delete data or weaken Gatekeeper as a repair shortcut.
+## Installation, privacy and recovery
 
-Permanent server startup, Safari support, broader app compatibility, notarized distribution, large encrypted recovery and hard storage quotas remain incomplete. No stable-main merge or unrelated server-service change was made.
+The owner machine already has the tested app at the path above. For a new installation, download the ARM64 ZIP and checksums, verify them and extract the complete app before opening it. Existing Python 3.11+ and Ollama/local models are required; the 5.8 MB app archive does not bundle Python or model weights. No new model or paid service is required on the prepared Mac. This local build is signed but **not notarized**; keep Gatekeeper and macOS protections enabled. The owner must manually approve only this app's Accessibility/Screen Recording permissions when required by macOS.
+
+**Settings & connection → Create verified database snapshot** makes an integrity-checked database backup. Original documents, external project repositories, models and the separate private saved JARVIS connection file require their own backups. Never upload the profile or credential files to GitHub.
+
+Restore a snapshot into a **new destination**, never over a live/newer database, with `scripts/restore_database.py`; retain the original profile. The encrypted recovery utility has a 64 MiB envelope limit and separate-key custody. No large-scale/full-machine recovery or automatic off-device backup is claimed. See [recovery procedure and limits](RECOVERY.md).
+
+For rollback, quit the new app and open the preserved **`/Users/macbramesha/Applications/Personal Codex Daily (Mac + JARVIS).app`**, source14bedbc, build3. Keep the profile and verified snapshots; do not delete data, reset permissions or stop unrelated services. The older app predates the SSH failure-classification repair: inspect the actual answer computer label or explicitly choose Mac if SSH authentication fails. Original Daily, Automation Preview and Safari diagnostic copies remain preserved and are not the recommended daily entry point.
+
+## Release checksums
+
+| File | SHA256 |
+|---|---|
+| `Personal-Codex-ARM64-8e6bbbb.zip` | `b84edff81c076395e648fef27af256786f3ed2b1dfef7f551e587ffb7c7c5991` |
+| `Personal-Codex-source-8e6bbbb.zip` | `830f595bfc6cbf9a0cbd6dc53ab4d769ab1d4580e2bb3b2332521e0cad3273f4` |
+
+Not completed: permanent JARVIS installation/reboot acceptance, Safari browser acceptance, universal autonomous app control, notarized distribution, hard whole-volume quotas and larger encrypted recovery. The tested Mac release is usable independently of those unfinished items.

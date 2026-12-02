@@ -1,0 +1,81 @@
+{
+  "app_source_commit": "8e6bbbb609e08fc75fffbc155716baad5f62e5e0",
+  "version": "0.2.0",
+  "build": 4,
+  "architecture": "arm64",
+  "installed_name": "Personal Codex.app",
+  "date": "2026-12-02",
+  "ci": "https://github.com/SamarthRamesha/personal-codex/actions/runs/46828443222",
+  "checks": {
+    "native_policy_unit": 78,
+    "packaged_connection_regressions": 53,
+    "real_model_study_api": 27,
+    "real_model_coding_repair": 6,
+    "scripted_coding_cancel_resume": 8,
+    "real_mac_jarvis_fallback_reconnect": 10,
+    "saved_connection_backend_startup": 12,
+    "installed_app_lifecycle": 12,
+    "memory_snapshot_restore": 4
+  },
+  "installed_gui": [
+    "Mac Qwen3.5 9B actual streaming 70Hz correct in13.4s",
+    "contextual Mac follow-up140Hz in5.1s",
+    "JARVIS42 in0.5s with correct computer/model label",
+    "normal quit closed backend18892",
+    "normal restart restored both attributed conversations and automatic JARVIS connection",
+    "synthetic sampling.pptx native picker import",
+    "GUI answer50Hz with filename and Slide15 citation in42.8s",
+    "GUI verified snapshot count0 ->1",
+    "GUI registered only synthetic project",
+    "GUI explicit reviewed project decision saved",
+    "second normal quit closed backend18892",
+    "GUI-saved project memory survives full restart",
+    "final lifecycle12 checks passed;readiness1.346/1.258 seconds"
+  ],
+  "permissions": {
+    "accessibility": true,
+    "keyboard_events": true,
+    "screen_capture": true
+  },
+  "native_runs": [
+    {
+      "status": "passed",
+      "checks": 14,
+      "capture_requested": true,
+      "actual_ui_exercised": true,
+      "browser_exercised": false
+    },
+    {
+      "status": "invalid_acceptance_run",
+      "stage": "native_checkbox",
+      "error": "targetChanged",
+      "completed_actions": 2,
+      "reason": "test wait watched wrong fixture path; CUA inspection could disturb focus; not counted as pass",
+      "guards_preserved": true
+    },
+    {
+      "status": "passed",
+      "checks": 14,
+      "capture_requested": true,
+      "actual_ui_exercised": true,
+      "browser_exercised": false,
+      "after_normal_app_restart": true,
+      "wait": "correct exact bundled fixture path;12 seconds without UI calls"
+    }
+  ],
+  "safari": "unsupported;separate bounded attempts failed identity verification;never bypass guards",
+  "permanent_jarvis": "BLOCKED:legitimate server administrator authentication unavailable;temporary RAM-backed service does not survive reboot",
+  "server_reboot_tested": false,
+  "owner_data_used": false,
+  "previous_app_preserved": true,
+  "signature_after_use": "deep strict PASS",
+  "archive_regular_entries_match": 49,
+  "app_archive_sha256": "b84edff81c076395e648fef27af256786f3ed2b1dfef7f551e587ffb7c7c5991",
+  "source_archive_sha256": "830f595bfc6cbf9a0cbd6dc53ab4d769ab1d4580e2bb3b2332521e0cad3273f4",
+  "limits": [
+    "synthetic acceptance is not universal application or arbitrary coding compatibility",
+    "model answers can be incorrect;verify study facts and calculations",
+    "locally signed,not notarized",
+    "snapshot restores use a new destination;external documents/models/credentials require separate backup"
+  ]
+}
