@@ -311,6 +311,10 @@ class _StreamGuard:
                 return
 
     def close(self):
+        # A transport's own deadline can close its pipe just before the watcher
+        # wakes. Preserve that timeout instead of reporting an incomplete frame.
+        if not self.reason and time.monotonic() >= self.deadline:
+            self.reason="Provider total timeout exceeded"
         self.finished.set();self.thread.join(timeout=.3)
 
 

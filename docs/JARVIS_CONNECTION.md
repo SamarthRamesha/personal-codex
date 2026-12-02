@@ -8,6 +8,10 @@ The backend now distinguishes SSH authentication, server-identity verification a
 
 Nine new local-process regressions cover those distinctions, large diagnostic output, cancellation and timeout cleanup without making failed SSH login attempts. All 52 focused JARVIS/provider tests passed with local HTTP fixtures enabled. These source changes do **not** change the already accepted installed app at `14bedbc` or establish permanent JARVIS deployment. Use the current acceptance report for actual installed results.
 
+### Stalled-body deadline repair — 2 December
+
+A real local-process fixture reproduced a separate race: SSH's own timeout closed a response after HTTP headers but before a body frame, just before the stream watchdog woke. The adapter incorrectly reported an incomplete frame instead of a timeout. Closing the stream guard now checks the elapsed total deadline while preserving any existing cancellation reason. No timeout budget, identity check or fallback consent was widened. The new regression fails before the repair; all 53 focused connection/provider tests pass afterward. Installed-app and permanent-server status remain separate from this source repair.
+
 ## Actual server result
 
 The owner approved a temporary, nonroot deployment. JARVIS now runs official llama.cpp b12857 CPU binaries and the official Qwen2.5-0.5B-Instruct Q4_K_M model. A real application-adapter request streamed “6 multiplied by 7 equals 42.” It delivered ten text chunks in 0.963 seconds; first text arrived in 0.673 seconds. This is real server inference, not a mocked model response or a CI claim.

@@ -96,9 +96,15 @@ class PeerPolicyTests(unittest.TestCase):
         self.assertEqual(providers.classify_provider_error(self.ssh_error(message)), 'unauthorised')
         self.assertFalse(self.ssh_error(message, automatic=True))
 
-    def silent_ssh_stream(self, *, cancel=False):
+    def silent_ssh_stream(self, *, cancel=False, response_headers=False):
         # The child behaves like a silent SSH pipe, without connecting anywhere.
-        child = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(30)'],
+        code = 'import time;time.sleep(30)'
+        if response_headers:
+            code = ("import sys,time\nfor line in sys.stdin.buffer:\n"
+                    " if line == b'\\r\\n': break\n"
+                    "sys.stdout.buffer.write(b'HTTP/1.0 200 OK\\r\\nContent-Type: text/event-stream\\r\\n\\r\\n');"
+                    "sys.stdout.flush();time.sleep(30)\n")
+        child = subprocess.Popen([sys.executable, '-c', code],
                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         stop = threading.Event()
         timer = threading.Timer(.2, stop.set) if cancel else None
@@ -131,6 +137,9 @@ class PeerPolicyTests(unittest.TestCase):
 
     def test_silent_ssh_stream_cancellation_keeps_its_reason(self):
         self.silent_ssh_stream(cancel=True)
+
+    def test_silent_ssh_response_body_timeout_is_reported(self):
+        self.silent_ssh_stream(response_headers=True)
 
     def test_only_plain_private_https_origin_is_accepted(self):
         self.assertEqual(jarvis.endpoint(ADDRESS + '/'), ADDRESS)
