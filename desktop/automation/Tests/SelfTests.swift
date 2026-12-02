@@ -29,6 +29,17 @@ import Foundation
     var passed = 0
     func expect(_ value: @autoclosure () -> Bool, _ message: String) { guard value() else { fatalError(message) }; passed += 1 }
     func fails(_ body: () throws -> Void) -> Bool { do { try body(); return false } catch { return true } }
+    var fixtureBefore = try! FakeDriver().observe(scope: "fixture-trace")
+    fixtureBefore.window = "Personal Codex Automation Fixture"
+    var fixtureAfter = fixtureBefore
+    fixtureAfter.controls[0].editable = false
+    let fixtureDifference = fixtureObservationDifference(fixtureBefore, fixtureAfter)
+    expect((fixtureDifference["changes"] as? [[String: Any]])?.first?["fields"] as? [String] == ["editable"], "Fixture trace identifies the changed attribute without weakening stale checks")
+    fixtureAfter.controls[3].value = "DISPOSABLE-SECRET-TRACE"
+    let secureTrace = fixtureObservationDifference(fixtureBefore, fixtureAfter)
+    expect(!String(describing: secureTrace).contains("DISPOSABLE-SECRET-TRACE"), "Fixture trace omits protected values")
+    fixtureAfter.window = "Personal document"
+    expect(fixtureObservationDifference(fixtureBefore, fixtureAfter)["refused_non_fixture"] as? Bool == true, "Fixture trace refuses a personal window")
     var active = false; var focusReads = 0
     let focusRead: () -> (pid: pid_t?, frontmost: Bool?) = { focusReads += 1; return (42, active) }
     expect(!liveFocusMatches(expectedPID: 42, read: focusRead), "A background app cannot receive actions")

@@ -16,6 +16,7 @@ import CoreGraphics
     var actualUI = false
     var beforeCleanup: [String: Bool] = [:]
     var completedBeforeCleanup = 0
+    var fixtureTrace: FixtureTraceDriver?
     do {
     let identifier = "local.personalcodex.automation.fixture"
     guard !NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == identifier }),
@@ -48,7 +49,8 @@ import CoreGraphics
     let driver = try NativeDriver(pid: app.processIdentifier, windowIndex: primary,
                                   expectedTitle: axString(windows[primary], kAXTitleAttribute),
                                   expectedNumber: axInt(windows[primary], "AXWindowNumber"))
-    let session = AutomationSession(driver: driver)
+    let traced = try FixtureTraceDriver(driver); fixtureTrace = traced
+    let session = AutomationSession(driver: traced)
     targetState = { driver.diagnostics() }; actionCount = { session.completedActions }
     // Establish the fixture's initial focus before taking the approval baseline. AppKit can
     // change exposed control state while a newly opened window becomes key. The production
@@ -170,9 +172,10 @@ import CoreGraphics
             "capture_requested": includeCapture, "browser_exercised": false,
             "meaning": "Only these synthetic native-window checks; not universal app compatibility or visual product acceptance."]
     } catch {
-        return ["status": "failed", "stage": stage, "error": String(describing: error),
+        return ["status": "failed", "stage": stage, "error": String(describing: error) + " (fixture " + (fixtureTrace?.summary ?? "not bound") + ")",
                 "actual_ui_exercised": actualUI, "checks": checks, "completed_actions": completedBeforeCleanup,
                 "target_state": beforeCleanup,
+                "fixture_changes": fixtureTrace?.changes ?? [],
                 "meaning": "Stopped without retry. Only synthetic fixture metadata is reported; no personal window data."]
     }
 
