@@ -66,7 +66,7 @@ The Python backend owns approvals, persistence and task state. The native bridge
 
 ## Verification
 
-Current local backend regression on 2 December: **571 passed, 5 skipped, 576 discovered**. The newer source also passed ten real-model JARVIS/Mac fallback/recovery checks on synthetic conversations. [Exact repaired-source CI](https://github.com/SamarthRamesha/personal-codex/actions/runs/46813288206) tracks backend, frontend and ARM64 packaging separately. Hosted inference is scripted; actual installed-app and server evidence is recorded in the [owner handoff](docs/OWNER_HANDOFF.md). A green source build is not installed automation or permanent-server acceptance.
+Current local backend regression on 2 December: **572 passed, 5 skipped, 577 discovered**. The newer source also passed ten real-model JARVIS/Mac fallback/recovery checks on synthetic conversations. [Exact repaired-source CI](https://github.com/SamarthRamesha/personal-codex/actions/runs/46820101065) tracks backend, frontend and ARM64 packaging separately. Hosted inference is scripted; actual installed-app and server evidence is recorded in the [owner handoff](docs/OWNER_HANDOFF.md). A green source build is not installed automation or permanent-server acceptance.
 
 Real qwen3.5:9b repair and a web calculator from supplied manifest/independent tests passed. Actual desktop settings, opening proposal/cancel, dependency installation, preview readiness and chat controls were exercised. Product cross-app automation still requires owner permission/acceptance; no universal coding or system-automation success is claimed. [Acceptance inventory](docs/PRODUCT_COMPLETION.md)
 

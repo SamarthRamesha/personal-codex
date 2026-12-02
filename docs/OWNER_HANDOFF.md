@@ -26,15 +26,16 @@ The original Daily, Automation Preview, working combined app and their permissio
 | Installed coding workflow | **PASS** | Bounded calculator repair, independent tests and reviewed delivery; six checks on 1 December. Not arbitrary-project certification. |
 | Installed native automation/OCR | **PASS**, bounded | One completed 14-check disposable-window run. Repeated-run reliability is not established; the separate candidate later refused stale observations. |
 | Safari browser workflows | **FAIL / unsupported** | The separate candidate refused window identity again on 2 December. No reviewed action executed. Scope stopped and diagnostic app quit. Guards were preserved. |
+| SSH authentication/timeout reporting in the accepted installed app | **NOT UPDATED** | The integration-source repair is not installed. An SSH sign-in or identity failure can still look like an outage and use already consented Mac fallback; inspect the answer’s computer label. |
 | Permanent JARVIS storage and container startup | **BLOCKED** | No container installed. The import conversion could not be fully verified before installation. Temporary runtime remains in RAM-backed storage. |
 | Whole-server reboot recovery | **NOT TESTED** | No reboot was authorized or performed. |
 | Owner's personal documents/projects | **NOT TESTED** | Acceptance used synthetic data; no owner conversations or family backups were inspected. |
 
 ## Newer source and CI
 
-Integration checkpoint **97d7039ac892aca31499d5aa0dabc98486d5c220** retains the SSH error repair and fixes the Linux test fixture. [Exact CI](https://github.com/SamarthRamesha/personal-codex/actions/runs/46813288206). It is **not installed in the accepted app above**. All three hosted jobs passed: backend, frontend and native ARM64 packaging. Its development artifact is a separate candidate, not accepted installed-Mac or persistent-server evidence.
+Integration checkpoint **6373cf2e1de4174b21d633480d6358b256a3d81f** contains the SSH error repair, portable Linux fixture and stalled-response deadline repair. [Exact CI](https://github.com/SamarthRamesha/personal-codex/actions/runs/46820101065). It is **not installed in the accepted app above**. All three hosted jobs passed: backend, frontend and native ARM64 packaging. Its development artifact is a separate candidate, not accepted installed-Mac or persistent-server evidence.
 
-The preceding c5130db failed Linux before its large-output test could start: a synthetic diagnostic exceeded Linux's per-argument limit. The same bytes now travel through an automatically cleaned temporary file. Production SSH behavior was not weakened. All 22 focused policy tests passed; the complete local backend run passed 571 of 576, with five explicitly skipped. The source repair distinguishes authentication/identity/forwarding denials from ordinary outages, keeps private SSH details out of reports and retains cancellation/timeout cleanup.
+The preceding c5130db failed Linux before its large-output test could start: a synthetic diagnostic exceeded Linux's per-argument limit. The same bytes now travel through an automatically cleaned temporary file. Production SSH behavior was not weakened. All 23 focused policy tests and 53 connection/provider tests passed; the complete local backend run passed 572 of 577, with five explicitly skipped. The source repair distinguishes authentication/identity/forwarding denials from ordinary outages, keeps private SSH details out of reports and retains cancellation/timeout cleanup. A second regression reproduced HTTP headers followed by silence being mislabeled as an incomplete response. The stream guard now preserves its elapsed total timeout without extending the budget.
 
 ## Everyday use
 
@@ -44,7 +45,7 @@ The preceding c5130db failed Linux before its large-output test could start: a s
 4. Choose **Attach file**, select your notes, and ask about a specific page or slide. Inspect the extracted text. Ask for a worked example or a quiz that waits for your answer. Scanned PDFs need OCR/text export; compare complicated equations with the original.
 5. Reopen saved conversations from the sidebar. Search, rename, pin or archive them as needed. Quit normally; do not delete the profile to troubleshoot.
 6. For coding, open/register a project or create a disposable project under the private Projects folder. Describe a bounded task, review proposed changes, run the project's independent tests and review the delivery. Preserve your own Git history and files.
-7. When JARVIS is unavailable, choose the Mac. Previously approved automatic fallback applies only before any answer text on an unreachable/timeout failure. Authentication errors, cancellation and partial answers do not silently switch computers. Discovery does not replay questions.
+7. When JARVIS is unavailable, choose the Mac. Previously approved automatic fallback applies only before any answer text on an unreachable/timeout failure. Cancellation and partial answers do not silently switch computers. The installed 14bedbc app predates the improved SSH error classification: a failed SSH sign-in/identity check may look like an outage and use previously consented Mac fallback. Check the answer’s computer label or select Mac explicitly. The repaired source distinguishes these cases, but has not replaced this app. Discovery does not replay questions.
 
 ## JARVIS installation and restart
 

@@ -6,7 +6,7 @@
 
 The backend now distinguishes SSH authentication, server-identity verification and forwarding-policy denials from an unavailable model port. Those security failures revoke automatic fallback consent; an ordinary unreachable model still permits previously approved Mac fallback. Unknown SSH failures stop with a generic error rather than silently switching computers. Private SSH diagnostic text is drained into bounded process memory and never returned to the UI or written to logs.
 
-Nine new local-process regressions cover those distinctions, large diagnostic output, cancellation and timeout cleanup without making failed SSH login attempts. All 52 focused JARVIS/provider tests passed with local HTTP fixtures enabled. These source changes do **not** change the already accepted installed app at `14bedbc` or establish permanent JARVIS deployment. Use the current acceptance report for actual installed results.
+Nine new local-process regressions cover those distinctions, large diagnostic output, cancellation and timeout cleanup without making failed SSH login attempts. All 52 focused JARVIS/provider tests passed with local HTTP fixtures enabled. These source changes do **not** change the already accepted installed app at `14bedbc` or establish permanent JARVIS deployment. That installed build can still misclassify an SSH authentication/identity failure as an outage and use previously consented Mac fallback; check each answer’s computer label or explicitly choose Mac. Do not describe this repair as installed. Use the current acceptance report for actual installed results.
 
 ### Stalled-body deadline repair — 2 December
 
