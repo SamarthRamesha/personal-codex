@@ -1,6 +1,10 @@
 # Getting started
 
-## Prepared Mac
+## Prepared Mac — recommended installed release
+
+Open **`/Users/macbramesha/Applications/Personal Codex.app`**, version0.2.0/build4, source8e6bbbb. Chat is available immediately using existing local models; no paid development subscription is required. [Everyday use, download, accepted tests and rollback](OWNER_HANDOFF.md). Permanent JARVIS startup remains blocked; its current private light model is temporary. Safari automation is unsupported.
+
+## Developer checkout workflow
 
 1. Open a terminal in the repository and run `python3 scripts/offline_workstation.py`.
 2. Choose **Connect backend**. Local mode authenticates from its private owner file.

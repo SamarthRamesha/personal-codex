@@ -2,6 +2,9 @@
 
 ## Using Personal Codex
 
+- [Recommended installed Mac release: open, use, recover and roll back](OWNER_HANDOFF.md)
+- [Exact installed acceptance receipt — 2 December 2026](acceptance/2026-12-02-mac-release.json)
+
 - [Daily acceptance: PASS/FAIL/NOT TESTED](DAILY_ACCEPTANCE.md)
 - [Owner testing guide](FINAL_TESTING_GUIDE.md)
 - [Using it without a paid AI service](OFFLINE_INDEPENDENCE.md)

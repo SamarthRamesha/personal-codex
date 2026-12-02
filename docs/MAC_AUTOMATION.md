@@ -1,5 +1,8 @@
 # Mac automation preview
 
+**Installed acceptance — 2 December 2026:** Personal Codex.app0.2.0/build4 (source8e6bbbb) has owner-approved Accessibility, keyboard control and Screen Recording. Two complete14-check real native/OCR runs passed, including a run after normal app restart. One intervening targetChanged result followed a test-wait path mistake and possible inspection interference; it is retained as invalid acceptance. No action guard was relaxed. The earlier staleObservation failure was not reproduced in completed runs; a proven root-cause repair is not claimed. This certifies the disposable fixture checks, not universal app control. **Safari remains unsupported/fail-closed.** See [current guide and evidence](OWNER_HANDOFF.md) and [machine-readable receipt](acceptance/2026-12-02-mac-release.json). Historical preview gates below are superseded by this installed acceptance where explicitly covered.
+
+
 This branch adds reviewed text reading, control presses, text entry, keyboard navigation, scrolling and optional selected-window capture/OCR. It is a preview, not an accepted general-purpose Mac operator. The stable opening actions remain available separately.
 
 ## What is implemented
