@@ -1,0 +1,31 @@
+{
+  "version": "0.2.1",
+  "build": "5",
+  "application_source": "83f063113bd2bdc970760c2ed0904eedcd38ec72",
+  "ci": "https://github.com/SamarthRamesha/personal-codex/actions/runs/47025025993",
+  "ci_passed": true,
+  "backend": {
+    "discovered": 586,
+    "passed": 581,
+    "skipped": 5
+  },
+  "frontend_passed": 108,
+  "rust_passed": 18,
+  "rust_ignored": 1,
+  "swift_policy_passed": 79,
+  "python_selection_passed": 3,
+  "packaged_lifecycle_passed": 12,
+  "real_study_passed": 27,
+  "real_coding_passed": 6,
+  "real_jarvis_fallback_reconnection_passed": 10,
+  "real_jarvis_startup_passed": 12,
+  "installed_mac_and_jarvis_gui": true,
+  "installed_native_ocr": "pending permissions",
+  "jarvis_reboot_persistent": false,
+  "notarized": false,
+  "owner_profile_used": false,
+  "main_modified": false,
+  "quarantine_preserved_bytes": 67096708,
+  "permanently_deleted_bytes": 0,
+  "disk_recovered_bytes": 0
+}

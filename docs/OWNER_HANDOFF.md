@@ -1,71 +1,44 @@
-# Open and use Personal Codex
+# Personal Codex — everyday use and recovery
 
-## The recommended installed Mac app — 2 December 2026
+## Current installation,3December2026
 
-Open **`/Users/macbramesha/Applications/Personal Codex.app`**.
+Personal Codex0.2.1/build5 is installed at `~/Applications/Personal Codex.app`. Application source: `83f063113bd2bdc970760c2ed0904eedcd38ec72`. [Exact-source CI passed](https://github.com/SamarthRamesha/personal-codex/actions/runs/47025025993).
 
-Version **0.2.0, build 4**, Apple Silicon ARM64. Exact application source: **8e6bbbb609e08fc75fffbc155716baad5f62e5e0**. This updated installed app includes the verified SSH authentication, identity, stalled-response deadline and cancellation fixes. The earlier combined Daily app remains untouched for rollback.
+**Acceptance is still pending for native controls/OCR in this changed signed build.** Mac and JARVIS chat, study/coding, recovery and packaged lifecycle checks passed. The previous accepted0.2.0/build4 app is preserved for rollback. Do not infer final acceptance from CI alone. [Current QA matrix](QA_0.2.1.md) · [Machine-readable receipt](acceptance/2026-12-03-professional-qa.json).
 
-[Download the tested Mac release and exact source](https://github.com/SamarthRamesha/personal-codex/releases/tag/personal-codex-2026-12-02-8e6bbbb) · [Passing backend/frontend/native CI for that source](https://github.com/SamarthRamesha/personal-codex/actions/runs/46828443222) · [Acceptance receipt](acceptance/2026-12-02-mac-release.json).
+## Use it
 
-**The Mac release has passed essential installed acceptance. The whole Mac + permanent-server vision is not finished:** JARVIS currently works through a temporary model, permanent startup is blocked by unavailable legitimate administrator authentication, and Safari automation remains unsupported. This is an integration prerelease; stable `main` was not changed.
+1. Open Personal Codex.app. It starts its bundled backend and uses existing Python3.11+, Ollama and installed models. Normal use needs no Codex/ChatGPT/Freebuff subscription or paid API. First answers can take time while a model loads.
+2. Choose **Mac · study & conversation → qwen3.5:9b** for serious study. Use **Mac · coding** for demanding project work. No model is downloaded automatically.
+3. For light server chat, keep the private network and existing SSH identity usable. Wait for **JARVIS ready**, then select **JARVIS · light chat**. Each answer identifies the actual computer/model. This small server model is less capable than the Mac study model.
+4. Choose **Attach file** for PDF/PPTX/DOCX/TXT/Markdown. Wait for extraction, then ask about a specific page/slide, worked example or quiz. Inspect extracted text and check citations/equations against the original. Scanned PDFs without text require separate OCR/text export.
+5. Use the sidebar to return to saved chats, search, rename, pin and archive. Quit normally to continue later. Conversations and attachments stay in the profile. Project memory is saved only through the reviewed project-decision flow.
+6. For coding, create/register an approved project, describe a bounded task, review the proposed scope and delivery, and independently test the result. Existing conflicting user edits are protected, but model-generated work still needs review.
+7. Mac automation is selected-window and reviewed. Grant only this exact app's required permissions manually; inspect its controls and approve the plan. Changed windows, stale observations and cancellation stop actions. **Safari is disabled.** Other browser/app compatibility is experimental, not universal autonomous control.
+8. Open one Daily version at a time. Default use retains `~/Library/Application Support/Personal Codex Daily`; this update does not move or replace that profile. Release acceptance used disposable profiles instead of opening owner conversations.
 
-## Everyday use
+## If the private server is unavailable
 
-1. Double-click **Personal Codex.app**. It starts its bundled backend and uses the existing local model installation. Daily use needs no ChatGPT Plus, Codex, Freebuff or paid API.
-2. Keep **Mac · study & conversation → qwen3.5:9b** selected for university work and explanations. The provider picker identifies which computer answers. Use **Mac · coding** for demanding project work.
-3. For light server chat, keep Tailscale connected and your existing SSH identity usable. Wait for **JARVIS ready**, then choose **JARVIS · light chat**. Every answer records its actual computer and model. The small server model is less capable; it is not the study default.
-4. Use **Attach file**, choose your document and wait for extraction. Ask about a specific page or slide, request a worked example or ask for a quiz. Check extracted formulas and cited passages against the original. Textless/scanned PDFs need text/OCR export first. Models can still make mistakes.
-5. Use the conversation sidebar to reopen, search, rename, pin or archive chats. They remain after quitting. Select a project and type **remember project decision: ...** to review and save a project note. Inspect project memory in Workspace.
-6. For coding, create or register an approved project, describe a bounded task, review the scope and proposed changes, run independent tests and review delivery. The app preserves conflicting user edits; do not approve unrelated file access.
-7. Use **Mac automation** for a selected window only. Refresh permissions, choose the window, inspect it and review the proposed action before running it. Keep the target stable while a plan runs. Changed windows, stale observations and cancellation deliberately stop execution. Screen capture/OCR is opt-in. **Safari automation is unsupported in this release; do not rely on that workflow or weaken identity checks.** Other browser/app compatibility is not universally certified.
-8. Quit normally before opening another Daily version. Multiple copies should not compete for the default local backend port. A default launch uses the existing `~/Library/Application Support/Personal Codex Daily` profile; the update does not move or replace it. Acceptance used disposable profiles rather than reading owner conversations.
+Previously consented Mac fallback is allowed for eligible unreachable/timeout failures before answer text starts. Authentication, host identity, TLS/security failures, cancellation and partial responses do not silently switch computers. Read each answer's computer label. You can explicitly select Mac at any time. Automatic discovery checks for the server again without replaying questions.
 
-## What passed in this exact installed app
+JARVIS currently works through a temporary RAM-backed inference runtime; it **will not survive a server reboot**. Permanent protected storage/autostart still requires legitimate administrator authentication. No server reboot or family-service modification was performed. The reviewed proposal is [here](JARVIS_ZIMAOS_PROPOSAL.md). Never send an administrator password or SSH passphrase in chat.
 
-| Area | Evidence |
-|---|---|
-| Real Mac GUI chat | Qwen3.5 9B streamed the correct 70 Hz Nyquist answer and a contextual 140 Hz follow-up. |
-| Real JARVIS GUI chat | Server returned 42 in about 0.5 seconds, correctly attributed to JARVIS. This was a real SSH-connected model. |
-| Conversation recovery | Two normal quit/reopen cycles; saved answers, project registration and model/computer labels persisted. Automatic private JARVIS discovery resumed. |
-| Study GUI | Native picker imported synthetic PPTX; answer used slide 15, calculated 50 Hz and cited filename/slide. |
-| Memory and snapshot GUI | Explicit reviewed project decision saved, retrieved after full restart; verified snapshot count increased from zero to one. |
-| Native controls and OCR | All three permissions available before/after restart; **two complete 14-check real disposable-window passes**. One intervening run was invalidated by a test-wait path mistake and possible UI focus interference; it stopped safely and is retained in the receipt. No production guard was relaxed. |
-| Packaged regression | 53 connection/provider checks; authentication/host identity/forwarding failures do not masquerade as an ordinary outage. Cancellation, partial output and timeouts retain their policies. |
-| Packaged real-model study | 27 checks: PDF/PPTX/DOCX/TXT/Markdown, attribution, follow-up, quiz, stop, isolation and separate restore. This does not certify every document or every answer's accuracy. |
-| Packaged coding | Six real-model repair/delivery checks with independent tests; eight scripted cancellation/resume checks. Not arbitrary-project certification. |
-| Fallback and reconnection | Ten real Mac/JARVIS checks: actual server answer → actual Mac fallback during client-only simulated outage → actual server answer. No server service was stopped. |
-| Startup and cleanup | 12 saved-connection backend checks plus 12 final installed-app lifecycle checks, including parent-exit cleanup and persisted history. Existing Ollama remained live. |
-| Recovery | Four memory/isolation/snapshot/new-destination-restore checks; original data preserved. |
-| Packaging | All 49 archived regular app entries match installation. Deep strict signing verified after real use. Exact source CI passed backend, frontend and native packaging. |
+For new users, JARVIS is optional. Configure your own private server endpoint and dedicated inference credential; ordinary SSH identities/agent are supported, or choose an existing private identity under advanced settings. Owner-specific network settings and credentials are not included in the download.
 
-The previous stale-observation failure did not recur in the completed runs. A root-cause repair is not claimed merely because these runs passed. The diagnostic code reports only disposable-fixture differences, never personal-window content. Broader application compatibility remains limited.
+## Save and recover
 
-## JARVIS: working now, permanent installation blocked
+Use **Settings & connection → Create verified database snapshot**. That covers the database, including stored conversation attachments. Back up original documents, external repositories, models and the separate private server settings/credentials separately. Never upload your profile or tokens.
 
-Current inference is llama.cpp b12857 with Qwen2.5 0.5B, on server loopback port 8792 only. The app uses strict authenticated SSH forwarding and a dedicated inference credential; there is no public model endpoint. Your chats remain on the Mac. Previously consented automatic fallback can use Mac inference before an answer starts on an eligible unreachable/timeout failure; partial answers, cancellation and authentication/identity failures do not silently switch computers.
+Restore into a **new destination**, never over a live/newer database. Keep the original profile and the snapshot. See [recovery instructions](RECOVERY.md). Encrypted recovery has a64MiB envelope cap; full-machine/off-device backups and hard whole-volume quotas are not provided.
 
-**The runtime lives in RAM-backed `/var/tmp/Personal-Codex` and disappears after a server reboot. No reboot-persistent service is installed.** A whole-server reboot was neither authorized nor performed.
+## Roll back without deleting data
 
-Read-only checks found ZimaOS 1.6.2, no writable protected durable application destination, no active user service manager/lingering, and `sudo -n -l` requiring a password. The reviewed old importer could not expose the complete isolation configuration before installation; repeating it would not resolve verification. Native YAML editing is a newer ZimaOS feature, and a whole-server OS upgrade is outside this application's scope. No family containers, storage permissions, networking or server services were changed.
+Quit Personal Codex. The previous accepted0.2.0/build4 app was preserved under this task's `outputs/professional-qa-2026-12-03/quarantine/rollback/Personal Codex 0.2.0 build4.app`. Open that complete bundle to return to the previous version. Keep the existing profile, original documents and database snapshots. Do not reset macOS permissions or delete the data folder as a troubleshooting step. The local INSTALL_RECEIPT.json records exact paths and verified app preservation.
 
-The exact remaining owner-only dependency is an **authorized JARVIS administrator privately authenticating the already approved dedicated-service installer**. The prepared local wrapper is `outputs/jarvis-live-2026-11-30/Complete approved JARVIS installation.command` under the original task folder. No password guessing, Docker-group/socket access or privilege bypass was attempted. Before an administrator runs it, revalidate destination absence, installer/unit hashes, resources and current temporary-process identity; preserve all family storage. Review [the server proposal and rollback](JARVIS_ZIMAOS_PROPOSAL.md). Administrator authentication must stay out of chat.
+The four older Daily/JARVIS/Safari app copies are also preserved under the same quarantine tree. No app or data was permanently deleted, and moving these items recovered no disk space. They are not daily entry points. Original models, credentials, profiles, projects, previous source history and unrelated applications remain intact.
 
-## Installation, privacy and recovery
+## Download and platform limits
 
-The owner machine already has the tested app at the path above. For a new installation, download the ARM64 ZIP and checksums, verify them and extract the complete app before opening it. Existing Python 3.11+ and Ollama/local models are required; the 5.8 MB app archive does not bundle Python or model weights. No new model or paid service is required on the prepared Mac. This local build is signed but **not notarized**; keep Gatekeeper and macOS protections enabled. The owner must manually approve only this app's Accessibility/Screen Recording permissions when required by macOS.
+The0.2.1 ARM64 release is prepared at [the release page](https://github.com/SamarthRamesha/personal-codex/releases/tag/personal-codex-v0.2.1); publication follows final installed acceptance. Verify its SHA256SUMS before extracting the complete app. Python3.11+, Ollama and model weights are separate prerequisites. Local source builds require the development toolchain described in the README.
 
-**Settings & connection → Create verified database snapshot** makes an integrity-checked database backup. Original documents, external project repositories, models and the separate private saved JARVIS connection file require their own backups. Never upload the profile or credential files to GitHub.
-
-Restore a snapshot into a **new destination**, never over a live/newer database, with `scripts/restore_database.py`; retain the original profile. The encrypted recovery utility has a 64 MiB envelope limit and separate-key custody. No large-scale/full-machine recovery or automatic off-device backup is claimed. See [recovery procedure and limits](RECOVERY.md).
-
-For rollback, quit the new app and open the preserved **`/Users/macbramesha/Applications/Personal Codex Daily (Mac + JARVIS).app`**, source14bedbc, build3. Keep the profile and verified snapshots; do not delete data, reset permissions or stop unrelated services. The older app predates the SSH failure-classification repair: inspect the actual answer computer label or explicitly choose Mac if SSH authentication fails. Original Daily, Automation Preview and Safari diagnostic copies remain preserved and are not the recommended daily entry point.
-
-## Release checksums
-
-| File | SHA256 |
-|---|---|
-| `Personal-Codex-ARM64-8e6bbbb.zip` | `b84edff81c076395e648fef27af256786f3ed2b1dfef7f551e587ffb7c7c5991` |
-| `Personal-Codex-source-8e6bbbb.zip` | `830f595bfc6cbf9a0cbd6dc53ab4d769ab1d4580e2bb3b2332521e0cad3273f4` |
-
-Not completed: permanent JARVIS installation/reboot acceptance, Safari browser acceptance, universal autonomous app control, notarized distribution, hard whole-volume quotas and larger encrypted recovery. The tested Mac release is usable independently of those unfinished items.
+The build is ad-hoc signed, **not Developer-ID notarized**. Keep Gatekeeper and OS protections enabled. Only Apple Silicon/macOS has desktop acceptance; macOS14+ is the deployment target, and the actual owner test machine is macOS26.6/M3/16GB. Other platforms/versions are not certified. No trusted automatic updater or project redistribution license is provided. Dependency notices remain included.
