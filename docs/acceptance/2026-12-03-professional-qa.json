@@ -20,7 +20,7 @@
   "real_jarvis_fallback_reconnection_passed": 10,
   "real_jarvis_startup_passed": 12,
   "installed_mac_and_jarvis_gui": true,
-  "installed_native_ocr": "pending permissions",
+  "installed_native_ocr": "pending replacement of stale outer-launcher signing requirement in macOS permissions",
   "jarvis_reboot_persistent": false,
   "notarized": false,
   "owner_profile_used": false,

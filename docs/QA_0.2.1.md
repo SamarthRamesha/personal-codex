@@ -4,7 +4,7 @@ Application source: `83f063113bd2bdc970760c2ed0904eedcd38ec72`. ARM64, build5. I
 
 ## Release decision
 
-Installed chat, packaged runtime, source matching and exact-source CI passed. **Final installed native/OCR acceptance remains pending the exact window app's macOS permission approval. Do not describe this build as completely accepted yet.** The previous0.2.0/build4 app is preserved for rollback. No final-app rebuild is planned during permission acceptance.
+Installed chat, packaged runtime, source matching and exact-source CI passed. **Final installed native/OCR acceptance remains pending replacement of the outer launcher's stale macOS permission entry. Do not describe this build as completely accepted yet.** The previous0.2.0/build4 app is preserved for rollback. No final-app rebuild is planned during permission acceptance.
 
 ## Evidence by environment
 
@@ -21,7 +21,7 @@ Installed chat, packaged runtime, source matching and exact-source CI passed. **
 | Actual JARVIS plus real Mac |10 checks passed: real server answer, actual Mac fallback during a client-only simulated outage, real server reconnection. Server service was not stopped. |
 | Actual JARVIS, packaged backend startup |12 checks passed: consented automatic discovery, real answer, persisted answer after backend restart, explicit disconnect, owned listener/process cleanup. No server reboot. |
 | Actual installed GUI |Real Mac Qwen3.5 9B answered70Hz for35Hz;81.8s. Real JARVIS0.5B answered56 for7×8;0.7s. Streaming and computer labels observed. Mac answer survived normal quit/reopen; conversation switching restored the correct provider. Isolated profile only. These unequal workloads/model sizes are not a comparative benchmark. |
-| Actual installed native/OCR |PENDING exact app permission approval. Earlier release's14-check passes do not count for these changed signed bytes. |
+| Actual installed native/OCR |PENDING replacement of the stale outer-launcher permission entry. Read-only permission events identify a saved code-requirement mismatch for local.personalcodex.daily; enabling the nested window app does not resolve it. Earlier release's14-check passes do not count for these changed signed bytes. |
 | Hosted CI |[Exact83f0631 run](https://github.com/SamarthRamesha/personal-codex/actions/runs/47025025993): backend, frontend, native packaging all passed. Recovery dependency installed from pinned requirements. |
 | Distribution integrity |Deep strict ad-hoc signatures passed;49 regular app entries matched source-bound candidate, extracted archive and installation. Python runtime modules/scripts match committed source. No private config, database, model weights or credential files bundled. |
 
@@ -52,3 +52,7 @@ Four explicitly approved old app bundles were moved from the home Applications f
 ## JARVIS permanent-service status
 
 The existing inference service works now, but remains temporary/RAM-backed and is not reboot-persistent. Permanent installation is blocked by unavailable legitimate server administrator authentication. No privilege bypass, Docker/family-container change, firewall/Tailscale change, OS upgrade or server reboot was performed. The already reviewed dedicated-service proposal requires an authorized administrator privately authenticating; do not send that password in chat.
+
+## Bounded inference measurements
+
+In the three-turn synthetic fallback sequence, server answers took0.693s and1.117s, with first text at0.462s and0.903s. Mac fallback took4.080s, with first text at3.569s. Provider-reported generation rates were35.1/38.8tokens per second for the small server model and7.7 for Mac9B. These are different model sizes/prompts and short answers, not a controlled performance comparison or sustained-load benchmark. The separately observed installed Mac GUI answer took81.8s, so no consistently low-latency claim is made. Family-server stress testing and whole-server restart were not performed.
