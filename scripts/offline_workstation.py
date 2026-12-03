@@ -46,8 +46,8 @@ CANDIDATE_APP = ROOT / "desktop/src-tauri/target/release/bundle/macos/Personal C
 DEFAULT_APP = next((path for path in (CANDIDATE_APP, MAC_ACTIONS_APP, DOCUMENTS_APP, OBSERVABILITY_APP, FULL_TASK_APP, AUTONOMOUS_APP) if (path / APP_BINARY).is_file()), PREVIOUS_APP)
 
 
-def private_dir(path: Path):
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+def private_dir(path: Path, *, create=True):
+    if create:path.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = path.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise ValueError("Offline data directory must be a real, owner-only directory (mode 0700)")
@@ -148,14 +148,20 @@ def doctor(data, app, model=None, *, backend_only=False, reuse_ollama=False, bac
         "" if git else "Install the Xcode command line tools; reviewed delivery commits through Git.")
 
     try:
-        private_dir(data)
-        add("data-directory", "ok", f"{data} is an owner-only directory", "")
+        if os.path.lexists(data):
+            private_dir(data,create=False)
+            detail=f"{data} is an owner-only directory"
+        else:
+            detail=f"{data} will be created owner-only at launch; no profile was created by this check"
+        add("data-directory", "ok", detail, "")
     except (OSError, ValueError) as error:
         add("data-directory", "fail", str(error),
             "Choose a new --data-dir you own; never widen an existing profile's permissions.")
 
     try:
-        free = shutil.disk_usage(data).free
+        disk_path=data
+        while not os.path.lexists(disk_path) and disk_path.parent!=disk_path:disk_path=disk_path.parent
+        free = shutil.disk_usage(disk_path).free
         add("disk-space", "ok" if free >= 5 * 1024 ** 3 else "warn", f"{free / 1024 ** 3:.1f} GiB free at {data}",
             "" if free >= 5 * 1024 ** 3 else "Free disk space; model caches and task worktrees share this volume.")
     except OSError as error:

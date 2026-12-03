@@ -1,81 +1,138 @@
 # Personal Codex
 
-[![Verify Personal Codex](https://github.com/SamarthRamesha/personal-codex/actions/workflows/verify.yml/badge.svg)](https://github.com/SamarthRamesha/personal-codex/actions/workflows/verify.yml)
+[![Verify Personal Codex](https://github.com/SamarthRamesha/personal-codex/actions/workflows/verify.yml/badge.svg?branch=personal-codex%2Fcodex-integration)](https://github.com/SamarthRamesha/personal-codex/actions/workflows/verify.yml)
 
-A private AI assistant for your Mac. Chat with an installed Ollama model, study local files, and review changes to coding projects. Your conversations stay available after you quit.
+A private AI workspace for your Mac: talk to local models, study your documents, and review coding changes in isolated projects. Conversations, extracted study text and project memory stay in your local profile. An optional private home server can answer selected conversations.
 
-**Mac + JARVIS:** real CPU inference works on the owner's server through verified SSH, alongside the Mac's local Ollama. The integration adds automatic private reconnection, streamed answers, saved computer attribution and guarded Mac fallback, including app startup during a real model outage. The server runtime is still temporary across reboots. A reviewed, owner-approved [ZimaOS app deployment](docs/JARVIS_ZIMAOS_PROPOSAL.md) passed eleven confined CI checks; actual installation is blocked because the supported import conversion did not expose the complete critical settings for verification. The system-service alternative still requires administrator authentication. See [current acceptance](docs/MAC_JARVIS_ACCEPTANCE_2026_12_01.md) and [connection behavior](docs/JARVIS_CONNECTION.md).
+**No ChatGPT Plus, Codex, Freebuff or paid AI API is required for everyday use.** Python, Ollama and model weights are separate prerequisites; the app is not a self-contained model distribution.
 
-**Recommended installed Mac release — 2 December 2026:** **Personal Codex.app**, version0.2.0/build4, source **8e6bbbb**. The updated app includes the SSH authentication/identity and timeout repairs. Two complete 14-check native/OCR runs, actual Mac/JARVIS GUI chat, slide-cited study, reviewed memory, saved history/restart, real-model coding and recovery passed. The archive matches all49 installed app entries and signing remains valid. [Download the tested ARM64 release](https://github.com/SamarthRamesha/personal-codex/releases/tag/personal-codex-2026-12-02-8e6bbbb) · [Exact source CI](https://github.com/SamarthRamesha/personal-codex/actions/runs/46828443222) · [Everyday use, evidence and rollback](docs/OWNER_HANDOFF.md). The previous working app is preserved. **Permanent JARVIS remains blocked by unavailable legitimate administrator authentication; its current model is temporary. Safari automation remains unsupported/fail-closed.** Stable main is unchanged.
+[Download releases](https://github.com/SamarthRamesha/personal-codex/releases) · [Everyday guide](docs/DAILY_USE.md) · [Installation and rollback](docs/OWNER_HANDOFF.md) · [Known limitations](docs/LIMITATIONS.md)
 
-## Start here
+## What it does
 
-- [Owner handoff — exact app, verification and remaining blockers](docs/OWNER_HANDOFF.md).
+- **Local chat:** stream, stop and regenerate answers; switch installed models; search and reopen saved conversations.
+- **Study:** attach PDF, PPTX, DOCX, TXT or Markdown; ask for explanations, worked mathematics, revision notes or quizzes. Supported extracted passages retain page/slide references.
+- **Project memory:** explicitly review and save decisions for a project, then inspect the context available to later tasks.
+- **Coding:** register or create a project, work in a scoped Git worktree, run reviewed tests, repair failures and review delivered changes. Conflicting user edits are preserved.
+- **Mac controls and OCR:** inspect a selected window, review an action and verify its result. Screen capture is optional; protected fields and recognized unsafe targets are refused.
+- **Optional private inference:** connect through verified SSH or private Tailscale HTTPS, see which computer answered, and opt into eligible Mac fallback.
+- **Recovery:** create integrity-checked database snapshots and restore into a separate destination.
 
-- [Install and use Personal Codex Daily](docs/DAILY_USE.md) — double-click the ARM64 candidate, start a chat, or attach a study file.
-- [Getting started](docs/GETTING_STARTED.md) — run the prepared Mac app or build from source.
-- [What works and what remains](docs/IMPLEMENTATION_MATRIX.md) — current evidence and limits.
-- [Mac automation](docs/MAC_AUTOMATION.md) — reviewed controls; native fixture/OCR accepted, broader app and Safari compatibility still limited.
-- [Mac actions](docs/MAC_ACTIONS.md) — applications, documents and Finder, with one-use review.
-- [Home-server integration](DEPLOYMENT.md) — architecture, required controls and deployment gates.
-- [Documentation index](docs/README.md) — developer, security and operations guides.
+These capabilities have bounded synthetic and real-model acceptance tests. They do not guarantee correct model answers, arbitrary-project success or universal app compatibility. **Safari automation is unavailable.**
 
-## What you can do
+## Screenshot
 
-| Capability | Available now |
+![Real local Qwen study answer with rendered mathematics and a table](docs/images/local-study.png)
+
+Captured from the actual0.2.1 native application using a disposable local-only profile and a synthetic study question. No personal conversations or documents are shown.
+
+## Supported platform and requirements
+
+| Requirement | Support |
 |---|---|
-| Local conversations | Persisted history, model selection, streaming, stop and retry |
-| Coding tasks | Plan, edit an isolated Git worktree, test, repair and review results |
-| Full-task delivery | Deliver verified files to an approved project; preserve conflicting changes |
-| Project references | Import selected local excerpts, explicitly add them to search, inspect attribution and remove them |
-| Mac actions | Review and open an installed app or selected document; reveal a selected file/folder in Finder |
-| Dependencies | Review exact locked npm packages, confirm downloads, install with lifecycle scripts disabled |
-| Development preview | Review a declared plain-Node entry; start/stop one owned loopback listener |
-| Local inference | Existing Ollama models; no silent cloud fallback or automatic model downloads |
-| Private JARVIS inference | Real SSH-connected light model, automatic discovery, attribution and guarded Mac fallback; permanent server startup blocked by unverified import conversion/admin authentication |
+| Desktop | Apple Silicon ARM64; macOS14+ build target. Actual owner-machine acceptance: macOS26.6, M3,16GB RAM. Other Mac versions and Intel desktop distribution are not certified. |
+| Python | Python3.11+ installed from [Python.org](https://www.python.org/downloads/macos/) or Homebrew. The launcher checks standard `/opt/homebrew/bin/python3` and `/usr/local/bin/python3` locations. |
+| Local inference | [Ollama for macOS](https://ollama.com/download/mac), opened once, with its command available and at least one downloaded local model. |
+| Memory/storage | Size these for your chosen model and projects. The tested study model is Qwen3.5 9B on16GB RAM; its published download is about7.6GB. The app ZIP excludes those weights. Keep additional free space for worktrees and snapshots. |
+| Coding tools | Git/Xcode Command Line Tools; Node/npm for projects that use them. Dependency downloads and execution require review. |
+| Home server | Optional. A previously authorized private authenticated inference service and existing SSH/Tailscale access are required. No access to the maintainer's server, keys or data is needed. |
 
-Mac actions open destinations. The separate **Mac automation** panel implements selected-window inspection, reviewed native input and local screen reading. Its 14 real disposable-window checks passed in the combined Daily app. This bounded acceptance does not establish compatibility with every application or unrestricted autonomous workflows; Safari remains unaccepted. See the [current evidence and limits](docs/MAC_JARVIS_ACCEPTANCE_2026_12_01.md).
+Linux backend/CI tests do not establish a supported Linux desktop application. Windows desktop distribution is not certified.
 
-## Run on the prepared Mac
+## Install and start
 
-From this checkout:
+1. Install Python and Ollama from the official links above. Open Ollama and choose local inference; a cloud account is not needed.
+2. Download a local model. The tested study default is [Qwen3.5 9B](https://ollama.com/library/qwen3.5:9b):
+
+   ```sh
+   ollama pull qwen3.5:9b
+   ```
+
+   This downloads several gigabytes. Existing installed local models also appear in Personal Codex; no model is downloaded automatically by the app.
+3. From [Releases](https://github.com/SamarthRamesha/personal-codex/releases), download the tested ARM64 app ZIP and its `SHA256SUMS.txt`. Check the app ZIP with `shasum -a 256 <downloaded-zip>` and compare its entry. Download the source separately if wanted.
+4. Extract the complete **Personal Codex.app** and put it in your Applications folder. Quit an older Daily copy before opening the new one. Keep the older app and a snapshot until the update is verified.
+5. Open **Personal Codex**. Its launcher starts the local backend, authenticates from an owner-only profile and lists existing Ollama models. Choose **Mac · study & conversation → qwen3.5:9b**, then send a message.
+
+The build is **locally ad-hoc signed, not Developer-ID notarized**. macOS may refuse an unidentified publisher. Do not disable Gatekeeper, remove security attributes or change system protections to make it launch. Trusted public distribution remains limited until an authorized Developer-ID/notarization process is available.
+
+The profile uses `~/Library/Application Support/Personal Codex Daily` for compatibility with earlier releases. A clean installation needs no existing profile, development checkout, private server settings or paid subscription.
+
+## Everyday use
+
+- **Chat:** type a message; Enter sends and Shift+Enter adds a line. The response shows its model and computer. Use Stop for an unwanted generation; partial text is retained with its status.
+- **Study:** choose **Attach file**, wait for extraction and ask about a specific page or slide. Inspect extracted formulas and citations against the original. Textless/scanned documents need a text/OCR export; unsupported or damaged files are reported honestly.
+- **Continue:** choose a saved chat in the sidebar. Search, rename, pin or archive it. Normal quit and restart preserve stored conversations and attachment text.
+- **Remember:** select a project and type `remember project decision: ...`; review the note before saving. Project memory is scoped, not automatic training on your files.
+- **Code:** create/register an approved project, state a bounded task, review its scope and changes, run independent tests and review delivery. Do not approve unrelated repository access.
+- **Automate:** use **Mac automation** only after manually granting this exact app's Accessibility and, when wanted, Screen Recording permissions. Keep the selected target stable while a reviewed plan runs. Changed windows, stale observations, protected controls and cancellation stop execution.
+- **Back up:** use **Settings & connection → Create verified database snapshot**. Back up original documents, external repositories, models and private connection credentials separately.
+
+## Optional Mac + home server
+
+The Mac remains the default and stores your chats. Connecting a private server does not send a conversation until you select that provider and approve context sharing. Each answer records where it ran.
+
+In Settings, enter your own `ssh://existing-user@Tailscale-IP` or approved private HTTPS inference address and dedicated inference credential. SSH keeps host-key verification enabled, opens no Mac listening tunnel and runs no remote shell. Standard SSH identities are supported; an optional existing private key can be selected inside your `.ssh` folder. Keys are not created, uploaded or unlocked by the app. Previously configured owner installations remain compatible.
+
+Fallback is explicit: an eligible unreachable/timeout failure **before any answer starts** may use a valid Mac model if consent permits. Authentication/identity failures, cancellation and partial answers do not silently switch computers. Discovery does not replay your questions.
+
+The maintainer's JARVIS integration has produced real streamed answers. Its current0.5B model is intended for light chat, not the Mac9B model's study workload. **That server deployment is temporary/RAM-backed and does not survive reboot.** Permanent storage/startup is blocked by unavailable legitimate administrator authentication; no family services or networking were changed. Public users must supply their own separately approved service. [Connection details](docs/JARVIS_CONNECTION.md) · [Deployment boundaries](DEPLOYMENT.md)
+
+## Privacy and security
+
+- Local inference uses your Mac's loopback Ollama. The local-first profile rejects cloud providers and has no silent cloud fallback or telemetry.
+- Optional server inference sends only selected conversation context and attached excerpts under explicit consent. Credentials stay in memory or a separate private owner file; they do not belong in provider rows, model context, Git or release archives.
+- Imported text and model outputs are untrusted. Code changes, execution and Mac actions remain scoped and reviewed. This is not a complete hostile multi-user sandbox or a guarantee against prompt injection.
+- Protected/recognized credential fields are omitted from window observations; capture is separately approved. macOS permissions are granted by the owner, not the app.
+- Restores use a new destination. Storage admission is not a whole-volume quota. Encrypted recovery has a64MiB envelope limit and separate-key custody; no automatic off-device/full-machine recovery is claimed.
+
+Read [SECURITY.md](SECURITY.md), the [threat model](docs/THREAT_MODEL.md) and [recovery procedure](docs/RECOVERY.md). Report private security details privately rather than including credentials in an issue.
+
+## Troubleshooting
+
+| Symptom | Next step |
+|---|---|
+| Python missing/too old | Install Python3.11+ at a supported standard location and reopen. The launcher skips an incompatible candidate rather than masking a later compatible one. |
+| Ollama/model unavailable | Open Ollama, verify `ollama list`, and download/select a local model. A first answer may wait for model loading. |
+| Backend port occupied | Quit another Personal Codex/Daily instance normally. Do not kill unrelated services or remove the profile. |
+| Permissions show unavailable | Check the exact app entry in System Settings, then **Check permissions**. Only the owner can approve OS grants. No Terminal/Codex permission workaround is needed. |
+| JARVIS cannot authenticate | Verify your own existing SSH key/agent and known host privately. Do not paste passwords or keys into chat. A sign-in/identity error is not an ordinary outage. Select Mac explicitly while investigating. |
+| Interrupted answer/task | Inspect the saved status and partial work. Resume or regenerate explicitly; do not assume a request was replayed. |
+| Damaged configuration/startup failure | Keep the error and original profile, close only the failing instance and use the preserved previous app. Restore a verified snapshot into a separate destination. |
+
+For uninstall, quit the app and move only its app bundle to Trash. Keep the profile, snapshots, projects, credentials and Ollama models until you have separately reviewed their backup/removal. Do not clear user data merely to troubleshoot.
+
+## Development
+
+Use `personal-codex/codex-integration`; stable `main` is not automatically promoted. A fresh checkout needs Python, Node/npm, Rust/Cargo and Xcode tools for native builds.
 
 ```sh
-python3 scripts/offline_workstation.py
+PERSONAL_CODEX_DATA=/absolute/path/to/a/new/disposable-directory PERSONAL_CODEX_HTTP_TESTS=1 python3 -B -m unittest discover -s tests -v
+cd desktop
+npm ci --ignore-scripts
+npm test
+npm run build
+cargo test --locked --manifest-path src-tauri/Cargo.toml -j 2
+npm run tauri -- build --ci --bundles app -- --locked
 ```
 
-Choose **Connect backend** for local coding and chat. The launcher selects the newest available reviewed bundle, preferring the source-built integration candidate, then `data/mac-actions-app/Personal Codex.app`, and uses the existing local model cache. Compiled bundles and private profiles are intentionally excluded from Git.
+Run tests only in new disposable profiles. Native permission/live-model checks require the real Mac and existing models; injected CI responses are not live inference. Optional encrypted-recovery tests use `requirements-recovery.txt`. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [documentation index](docs/README.md).
 
-The launcher manages its own loopback services. If another Ollama or Personal Codex instance already owns its ports, it stops with an explanation; it does not kill or reconfigure your existing service. Add `--reuse-ollama` explicitly to use an already running loopback Ollama without managing it. **Mac actions** can also be used directly in the built native app without connecting a backend.
-
-For another machine, follow the [source-build guide](docs/GETTING_STARTED.md). The repository does not include models or a portable signed installer.
-
-## How it fits together
+## Architecture
 
 ```mermaid
 flowchart LR
-  UI[Native Mac app] --> Local[Local authenticated backend]
-  Local --> Model[Mac Ollama model]
-  UI --> Actions[Reviewed local Mac opening actions]
-  UI -. Private HTTPS: deployment pending .-> Server[JARVIS persistent backend]
-  Worker[Outbound Mac inference worker] -. Polls approved HTTPS endpoint .-> Server
-  Worker --> Model
+  UI[Mac app] -->|authenticated loopback| API[Local Python backend]
+  API --> DB[(Owner profile: chats, memory, study text)]
+  API -->|loopback| Models[Local Ollama models]
+  API -->|reviewed scope| Code[Isolated Git task worktrees]
+  API -->|optional verified SSH or private HTTPS| Peer[Private home-server inference]
+  UI -->|owner permission and action review| Native[Selected-window controls and OCR]
 ```
 
-The Python backend owns approvals, persistence and task state. The native bridge owns selected local capabilities. A remote backend cannot use the Mac opening commands. The proposed server profile keeps repository execution disabled and inference worker-only until separate acceptance allows more.
+## Releases, limits and license
 
-## Verification
+Releases include an ARM64 app, matching source, SHA256 checksums and acceptance/usage notes. Verify the source commit in release metadata; a green CI build alone is not installed GUI or live-server acceptance. Keep a rollback app and database snapshot. No automatic trusted-update channel is provided.
 
-Current local backend regression on 2 December: **572 passed, 5 skipped, 577 discovered**. The newer source also passed ten real-model JARVIS/Mac fallback/recovery checks on synthetic conversations. [Exact repaired-source CI](https://github.com/SamarthRamesha/personal-codex/actions/runs/46820101065) tracks backend, frontend and ARM64 packaging separately. Hosted inference is scripted; actual installed-app and server evidence is recorded in the [owner handoff](docs/OWNER_HANDOFF.md). A green source build is not installed automation or permanent-server acceptance.
+[Current limitations](docs/LIMITATIONS.md) include unsupported Safari, unverified platform coverage, non-notarized distribution, temporary JARVIS startup, larger encrypted recovery and hard storage quotas. Historical implementation records are [archived separately](docs/history/README.md).
 
-Real qwen3.5:9b repair and a web calculator from supplied manifest/independent tests passed. Actual desktop settings, opening proposal/cancel, dependency installation, preview readiness and chat controls were exercised. Product cross-app automation still requires owner permission/acceptance; no universal coding or system-automation success is claimed. [Acceptance inventory](docs/PRODUCT_COMPLETION.md)
-
-## Privacy and boundaries
-
-Project access and changes stay within approved scope. Exact approvals, stale-file checks, cancellation and explicit resume preserve user changes. Imported text remains untrusted. Default logs and model metrics avoid adding prompt or credential payloads. No telemetry or silent cloud routing is enabled by the local-first profile.
-
-A personal Mac is a trusted local environment, not a complete hostile multi-user sandbox. Server deployment, whole-volume quotas, production-scale encrypted recovery, notarized distribution and general cross-app automation remain unfinished. Read the [security policy](SECURITY.md) and [threat model](docs/THREAT_MODEL.md).
-
-## Contributing and checking
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Python backend tests use the standard library; frontend and native builds use their committed lockfiles. Optional integrations remain optional. Never commit runtime profiles, credentials, model files, private server inventory or personal documents.
+**License:** no repository license has been supplied. This release does not assign new legal terms. Bundled dependencies retain their own terms in [third-party notices](THIRD_PARTY_NOTICES.txt); separately downloaded models have their own licenses. No model weights or owner private configuration are included in the app archive.

@@ -1,3 +1,5 @@
+> Archived development record. Use [the current owner guide](../OWNER_HANDOFF.md) for installation and current limitations. These historical instructions are not the current release procedure.
+
 # Development log
 
 ## 28 November 2026 — running without a paid AI service
@@ -607,8 +609,8 @@ A cloud browser drove a disposable calculator through failure, repair, review, r
 The destination test passed independently. Task status, delivery and exit codes survived a backend
 restart. Proposal and chat inference were scripted. The Mac CI job compiled Rust and the helper,
 ran its policy tests, exercised scripted full-task delivery and built the candidate app. See
-[the integration record](docs/AGENT_COORDINATION_CODEX.md) for exact runs and
-[the Session 2 prompt](NEXT_SESSION_PROMPT.md) for the remaining M3 and live-model gates.
+[the integration record](../AGENT_COORDINATION_CODEX.md) for exact runs and
+[the Session 2 prompt](../../NEXT_SESSION_PROMPT.md) for the remaining M3 and live-model gates.
 
 ## 27 November 2026 · Final owner-test candidate
 
@@ -625,7 +627,7 @@ writes to named output directories. The CI artifact contains a checksum for the 
 
 The owner reports JARVIS online. The existing private HTTPS, outbound worker, isolated service,
 capacity and rollback plan was reviewed locally. No authorized JARVIS connection was available
-here. Target checks and deployment remain pending separate owner action. [Owner guide](docs/FINAL_TESTING_GUIDE.md)
+here. Target checks and deployment remain pending separate owner action. [Owner guide](../FINAL_TESTING_GUIDE.md)
 
 ## 28 November 2026 · Completion inventory and supervised review
 
@@ -637,7 +639,7 @@ proposal, and the server consumes that approval with the claim. Added saved-note
 selection of supported declared npm checks into the existing command review.
 
 This workspace lacked real Ollama, interactive macOS and authorized JARVIS access. Network-enabled
-install and server lifecycle remain operator-managed. [Product inventory](docs/PRODUCT_COMPLETION.md)
+install and server lifecycle remain operator-managed. [Product inventory](../PRODUCT_COMPLETION.md)
 
 The follow-up check exposed a race in local task recovery. The supervisor cleared the active slot
 before persisting terminal status. The supervisor now saves a failed state for the run and any

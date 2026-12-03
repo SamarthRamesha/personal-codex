@@ -61,7 +61,7 @@ enum AutomationPolicy {
         }
     }
     static func permittedApp(_ identifier: String) -> Bool {
-        !identifier.isEmpty && !blockedApps.contains(identifier) && !["1password", "onepassword", "bitwarden", "keepass", "dashlane"].contains(where: identifier.lowercased().contains) && !identifier.hasPrefix("com.jetbrains.")
+        !identifier.isEmpty && identifier != "com.apple.Safari" && !blockedApps.contains(identifier) && !["1password", "onepassword", "bitwarden", "keepass", "dashlane"].contains(where: identifier.lowercased().contains) && !identifier.hasPrefix("com.jetbrains.")
             && !identifier.hasPrefix("local.personalcodex.desktop.")
     }
     static func origin(_ raw: String) -> String? {

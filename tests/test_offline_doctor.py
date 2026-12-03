@@ -24,6 +24,12 @@ def app_bundle(folder):
 
 
 class DoctorTests(unittest.TestCase):
+    def test_read_only_doctor_does_not_create_a_profile(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(launcher,'listening',return_value=False):
+            profile=Path(folder)/'not-created'
+            launcher.doctor(profile,Path('/missing/Personal Codex.app'))
+            self.assertFalse(profile.exists(),'A readiness report must not create a profile')
+
     def test_reports_blockers_without_claiming_readiness(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(launcher.sys, 'platform', 'linux'), \
                 patch.object(launcher, 'listening', return_value=False):

@@ -6,6 +6,7 @@ loopback servers. TLS/address-policy tests isolate only the network boundary.
 import http.client
 import json
 import os
+from pathlib import Path
 import socket
 import subprocess
 import sys
@@ -27,6 +28,40 @@ ADDRESS = "https://jarvis.fixture.ts.net"
 
 class PeerPolicyTests(unittest.TestCase):
     def tearDown(self): jarvis.forget()
+
+    def test_new_user_ssh_does_not_require_the_original_owners_key(self):
+        process=Mock();process.poll.return_value=0
+        with tempfile.TemporaryDirectory() as home, patch.object(jarvis.Path,'home',return_value=Path(home)), \
+                patch.object(jarvis.subprocess,'Popen',return_value=process) as launch:
+            pipe=jarvis.SSHPipe('ssh://user@100.64.0.9',5);pipe.close()
+        args=launch.call_args.args[0]
+        self.assertNotIn('-i',args)
+        self.assertIn('-oStrictHostKeyChecking=yes',args)
+        self.assertIn('-oIdentitiesOnly=yes',args)
+
+    def test_ipv6_ssh_endpoint_preserves_url_brackets_across_validation(self):
+        address='ssh://user@[fd7a:115c:a1e0::1234]'
+        self.assertEqual(jarvis.endpoint(address),address)
+        self.assertEqual(jarvis.endpoint(jarvis.endpoint(address)),address)
+
+    def test_explicit_ssh_identity_is_bounded_to_private_owner_key_files(self):
+        with tempfile.TemporaryDirectory() as home, patch.object(jarvis.Path,'home',return_value=Path(home)):
+            key=Path(home)/'.ssh/custom key';key.parent.mkdir(mode=0o700);key.write_text('SYNTHETIC-NOT-A-KEY');key.chmod(0o600)
+            self.assertEqual(jarvis.validated_ssh_identity(str(key)),str(key))
+            key.chmod(0o644)
+            with self.assertRaises(ValueError):jarvis.validated_ssh_identity(str(key))
+            key.chmod(0o600)
+            link=key.parent/'alias';link.symlink_to(key)
+            for value in (str(link),str(Path(home)/'outside'),'-oProxyCommand=anything','/etc/passwd'):
+                with self.subTest(value=value),self.assertRaises(ValueError):jarvis.validated_ssh_identity(value)
+
+    def test_existing_legacy_identity_is_preserved_without_reading_its_contents(self):
+        process=Mock();process.poll.return_value=0
+        with tempfile.TemporaryDirectory() as home, patch.object(jarvis.Path,'home',return_value=Path(home)):
+            key=Path(home)/'.ssh/personal_codex_jarvis_2026';key.parent.mkdir(mode=0o700);key.write_text('SYNTHETIC-NOT-A-KEY');key.chmod(0o600)
+            with patch.object(jarvis.subprocess,'Popen',return_value=process) as launch:
+                pipe=jarvis.SSHPipe('ssh://user@100.64.0.9',5);pipe.close()
+            args=launch.call_args.args[0];self.assertEqual(args[args.index('-i')+1],str(key))
 
     def ssh_error(self, diagnostic, *, automatic=False):
         # A real local pipe, not an SSH attempt. Read the synthetic HTTP headers

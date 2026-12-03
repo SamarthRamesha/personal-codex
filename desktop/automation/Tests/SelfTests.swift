@@ -110,6 +110,7 @@ import Foundation
         expect(AutomationPolicy.blockedLabel("Delete item"), "Consequential action")
         expect(!AutomationPolicy.blockedLabel("Calculate total"), "Ordinary controls")
         expect(!AutomationPolicy.permittedApp("com.apple.Terminal"), "No shell UI workaround")
+        expect(!AutomationPolicy.permittedApp("com.apple.Safari"), "Unaccepted Safari workflow is unavailable through both browser and generic app scopes")
         expect(fails { _ = try AutomationPolicy.decode(Data("{\"summary\":\"x\",\"steps\":[],\"expected\":{},\"extra\":true}".utf8)) }, "Extra proposal field refused")
         let pristine = try FakeDriver().observe(scope: "policy")
         var clipped = pristine; clipped.controls[0].clipped = true

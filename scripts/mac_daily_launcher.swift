@@ -2,6 +2,53 @@ import AppKit
 import PDFKit
 import Darwin
 
+func supportsPythonRuntime(_ executable: String) -> Bool {
+    guard FileManager.default.isExecutableFile(atPath: executable) else { return false }
+    let probe = Process()
+    probe.executableURL = URL(fileURLWithPath: executable)
+    probe.arguments = ["-I", "-B", "-c", "import sys;sys.exit(0 if sys.version_info >= (3,11) else 1)"]
+    probe.environment = ["PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"]
+    probe.standardOutput = FileHandle.nullDevice; probe.standardError = FileHandle.nullDevice
+    do { try probe.run() } catch { return false }
+    let deadline = ProcessInfo.processInfo.systemUptime + 2
+    while probe.isRunning && ProcessInfo.processInfo.systemUptime < deadline { Thread.sleep(forTimeInterval: 0.01) }
+    if probe.isRunning {
+        probe.terminate()
+        let stopDeadline = ProcessInfo.processInfo.systemUptime + 0.2
+        while probe.isRunning && ProcessInfo.processInfo.systemUptime < stopDeadline { Thread.sleep(forTimeInterval: 0.01) }
+        if probe.isRunning { _ = Darwin.kill(probe.processIdentifier, SIGKILL) }
+        probe.waitUntilExit()
+        return false
+    }
+    return probe.terminationStatus == 0
+}
+
+func compatiblePython(_ candidates: [String]) -> String? {
+    candidates.first(where: supportsPythonRuntime)
+}
+
+func checkPythonSelection() throws {
+    let files = FileManager.default
+    let root = files.temporaryDirectory.appendingPathComponent("personal-codex-python-check-" + UUID().uuidString)
+    try files.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    defer { try? files.removeItem(at: root) }
+    func fixture(_ name: String, _ body: String) throws -> String {
+        let path = root.appendingPathComponent(name)
+        try ("#!/bin/sh\n" + body + "\n").write(to: path, atomically: false, encoding: .utf8)
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
+        return path.path
+    }
+    let old = try fixture("old-python", "exit 1")
+    let supported = try fixture("supported-python", "exit 0")
+    let blocked = try fixture("blocked-python", "exec /bin/sleep 10")
+    guard compatiblePython([old, supported]) == supported,
+          compatiblePython([root.appendingPathComponent("missing").path, old]) == nil,
+          compatiblePython([blocked, supported]) == supported else {
+        throw LauncherError.message("Python selection regression failed")
+    }
+    print("{\"python_selection_checks_passed\":3,\"owner_data_used\":false}")
+}
+
 @MainActor final class DailyLauncher: NSObject, NSApplicationDelegate {
     private var process: Process?
     private var log: URL?
@@ -42,7 +89,7 @@ import Darwin
 
         let path = "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         let candidates = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
-        guard let python = candidates.first(where: { files.isExecutableFile(atPath: $0) }) else {
+        guard let python = compatiblePython(candidates) else {
             throw LauncherError.message("Install Python 3.11 or later using python.org or Homebrew, then reopen Personal Codex Daily.")
         }
 
@@ -190,6 +237,10 @@ if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--check-prof
 if CommandLine.arguments.dropFirst().first == "--check-layout" {
     _ = try launcherPaths()
     exit(0)
+}
+if CommandLine.arguments.dropFirst().first == "--self-test-python" {
+    do { try checkPythonSelection(); exit(0) }
+    catch { exit(1) }
 }
 // The executable entry point runs on the main thread. Keep the headless
 // PDF command above independent of AppKit's event loop.

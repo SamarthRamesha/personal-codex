@@ -12,3 +12,23 @@ work/
 *.tsbuildinfo
 desktop/src-tauri/gen/
 desktop/automation/.build/
+
+# Private runtime state, credentials and local acceptance artifacts
+/outputs/
+*.log
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.gguf
+.env
+.env.*
+!.env.example
+owner.token
+worker.token
+inference-token
+jarvis-connection.json
+*.pem
+*.key
+*.p12
+*.pfx

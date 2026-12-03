@@ -1,6 +1,8 @@
+> Archived development record. Use [the current owner guide](../OWNER_HANDOFF.md) for installation and current limitations. These historical instructions are not the current release procedure.
+
 # Remaining work
 
-Updated 28 November 2026. Completed functionality and evidence are in [the implementation matrix](docs/IMPLEMENTATION_MATRIX.md).
+Updated 28 November 2026. Completed functionality and evidence are in [the implementation matrix](../IMPLEMENTATION_MATRIX.md).
 
 ## Next local work
 

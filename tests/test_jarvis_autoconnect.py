@@ -31,6 +31,15 @@ class AutoConnectionTests(unittest.TestCase):
         self.assertEqual(self.manager.snapshot()['status'],'paused')
         self.assertFalse(jarvis.fallback_enabled({'endpoint':ADDRESS}))
 
+    def test_saved_identity_is_passed_to_discovery_without_public_status_exposure(self):
+        identity='/synthetic/home/.ssh/private-key'
+        self.manager.load=lambda:{**DATA,'ssh_identity':identity}
+        with patch.object(jarvis,'catalogue',return_value=['fixture:1b']) as discover:
+            self.manager.refresh_once()
+        self.assertEqual(discover.call_args.kwargs['ssh_identity'],identity)
+        self.assertEqual(self.register.call_args.args[0]['ssh_identity'],identity)
+        self.assertNotIn(identity,str(self.manager.snapshot()))
+
     def test_disconnected_during_discovery_cannot_publish_stale_result(self):
         def discover(*args,**kwargs):
             self.manager.pause()

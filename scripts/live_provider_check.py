@@ -15,7 +15,7 @@ Exit codes: 0 diagnostic passed, 2 no usable model, 3 the model did not return a
 
 Passing this diagnostic proves the endpoint answers with schema-valid JSON and, with --stream, that
 its NDJSON stream terminates correctly. It does not prove a coding round works: use the
-approval-gated round flow for that, and read DEVELOPMENT_LOG.md before trusting a model.
+approval-gated round flow for that, and read docs/history/DEVELOPMENT_LOG.md before trusting a model.
 
 Nothing here stops the approval-gated product flow from being the only path that edits code.
 """

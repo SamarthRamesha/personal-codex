@@ -110,7 +110,7 @@ func permittedBrowserURL(_ raw: String) -> Bool {
     _ = NSApplication.shared
     refreshAppKitMetadata()
     stage = "destination"
-    guard browserIdentifiers.contains(bundle), permittedBrowserURL(destination), let url = URL(string: destination) else { throw AutomationError.unsafeTarget }
+    guard browserIdentifiers.contains(bundle), AutomationPolicy.permittedApp(bundle), permittedBrowserURL(destination), let url = URL(string: destination) else { throw AutomationError.unsafeTarget }
     let app: NSRunningApplication
     let running = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bundle && !$0.isTerminated })
     if let running { app = running }

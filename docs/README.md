@@ -27,7 +27,7 @@
 - [Model observations](MODEL_OBSERVATIONS.md)
 - [ML acceptance and limits](ML_WORKFLOW_ACCEPTANCE.md)
 - [OpenJarvis reference decision](decisions/0001-openjarvis-reference.md)
-- [Contributing](../CONTRIBUTING.md), [changelog](../CHANGELOG.md) and [remaining tasks](../TASKS.md)
+- [Contributing](../CONTRIBUTING.md), [changelog](../CHANGELOG.md) and [remaining tasks](LIMITATIONS.md)
 
 ## Security and operations
 
@@ -37,3 +37,5 @@
 - [Recovery](RECOVERY.md)
 
 Current status pages supersede older milestone reports. Private addresses, credentials, operator receipts and exact live access-policy material belong outside this public repository.
+
+Historical development records are preserved in [history](history/README.md); they do not override current release instructions.

@@ -537,24 +537,27 @@ def seed_offline_providers():
 
 
 def saved_jarvis_connection():
-    fd=os.open(DATA/'jarvis-connection.json',os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
-    with os.fdopen(fd) as source:
+    fd=os.open(DATA/'jarvis-connection.json',os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
+    with os.fdopen(fd,'rb') as source:
         info=os.fstat(source.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077 or info.st_size>2048:
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_nlink!=1 or info.st_mode&0o077 or info.st_size>2048:
             raise ValueError('Invalid private connection file')
-        data=json.load(source,object_pairs_hook=security.unique_json_object)
-    if (not isinstance(data,dict) or set(data)-{'endpoint','token','confirm','auto_fallback','auto_connect'}
+        raw=source.read(2049)
+        if len(raw)>2048:raise ValueError('Invalid private connection file')
+        data=json.loads(raw,object_pairs_hook=security.unique_json_object)
+    if (not isinstance(data,dict) or set(data)-{'endpoint','token','confirm','auto_fallback','auto_connect','ssh_identity'}
             or data.get('confirm') is not True or not isinstance(data.get('auto_fallback',True),bool)
             or not isinstance(data.get('auto_connect',True),bool)):
         raise ValueError('Invalid saved connection consent')
     jarvis.endpoint(data.get('endpoint'))
+    if 'ssh_identity' in data:jarvis.validated_ssh_identity(data['ssh_identity'])
     if not isinstance(data.get('token'),str):raise ValueError('Invalid private inference credential')
     return data
 
 
 def register_jarvis_models(data,models):
     address=jarvis.endpoint(data['endpoint'])
-    jarvis.remember(address,data['token'],models,data.get('auto_fallback',True))
+    jarvis.remember(address,data['token'],models,data.get('auto_fallback',True),data.get('ssh_identity'))
     for model in models:
         pid='jarvis-'+hashlib.sha256((address+'|'+model).encode()).hexdigest()[:24]
         STORE.write('INSERT OR IGNORE INTO providers (id,kind,endpoint,model,secret_ref,cloud_allowed,enabled,created_at) VALUES (?,?,?,?,?,0,1,?)',
@@ -1358,7 +1361,7 @@ class App(SimpleHTTPRequestHandler):
         if install:
             return self.json(dependency_service().get(install[1]))
         route=self.route()
-        if route == "/api/health": return self.json({"ok":True,"version":"0.2.0","mode":"private-control-plane" if AUTH.enabled else "loopback-development"})
+        if route == "/api/health": return self.json({"ok":True,"version":"0.2.1","mode":"private-control-plane" if AUTH.enabled else "loopback-development"})
         if route == "/api/ready":
             checks={"database":False,"storage":False,"accepting_requests":not STOPPING.is_set()}
             try:
@@ -1742,11 +1745,12 @@ class App(SimpleHTTPRequestHandler):
                         if saved_fallback is not None:data['auto_fallback']=saved_fallback
                     except (OSError,ValueError):
                         return self.json({'error':'No valid saved private JARVIS connection is available'},409)
-                if (set(data)-{'endpoint','token','confirm','auto_fallback'} or not {'endpoint','token','confirm'}.issubset(data)
+                if (set(data)-{'endpoint','token','confirm','auto_fallback','ssh_identity'} or not {'endpoint','token','confirm'}.issubset(data)
                         or data['confirm'] is not True or not isinstance(data.get('auto_fallback',True),bool)):
                     raise ValueError('Confirm sending selected conversations to this private computer')
                 address=jarvis.endpoint(data['endpoint'])
-                try: models=jarvis.catalogue(address,data['token'])
+                identity={'ssh_identity':data['ssh_identity']} if 'ssh_identity' in data else {}
+                try: models=jarvis.catalogue(address,data['token'],**identity)
                 except ValueError:
                     return self.json({'error':'JARVIS connection failed; check the existing SSH identity or private HTTPS service and inference credential'},502)
                 if not models: return self.json({'error':'JARVIS has no approved installed models'},409)

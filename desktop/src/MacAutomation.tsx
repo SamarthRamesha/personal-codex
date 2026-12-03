@@ -34,7 +34,7 @@ export function MacAutomation({close}:{close:()=>void}){
   const [controlId,setControlId]=useState(''),[operation,setOperation]=useState('set_text'),[text,setText]=useState('');
   const [expectedId,setExpectedId]=useState(''),[attribute,setAttribute]=useState('value'),[expectedText,setExpectedText]=useState('');
   const [events,setEvents]=useState<{stage:string;index:number;operation:string}[]>([]);
-  const [browser,setBrowser]=useState('com.apple.Safari'),[browserURL,setBrowserURL]=useState('https://example.com'),[browserConsent,setBrowserConsent]=useState(false);
+  const [browser,setBrowser]=useState(''),[browserURL,setBrowserURL]=useState('https://example.com'),[browserConsent,setBrowserConsent]=useState(false);
   const [checkConsent,setCheckConsent]=useState(false),[checkCapture,setCheckCapture]=useState(false),[checkReport,setCheckReport]=useState<unknown>(null);
   const epoch=useRef(0);
   function discardScope(){epoch.current++;setBusy('');setScope(null);setPlan(null);setCapture(null);void invoke('stop_mac_automation').catch(()=>{});}
@@ -84,10 +84,10 @@ export function MacAutomation({close}:{close:()=>void}){
         <pre>{JSON.stringify(checkReport,null,2)}</pre></>}
     </details>
     <details><summary>Start a fresh browser window</summary><label>Browser<select value={browser} disabled={!!busy} onChange={e=>setBrowser(e.target.value)}>
-      <option value="com.apple.Safari">Safari</option><option value="com.google.Chrome">Chrome</option><option value="org.mozilla.firefox">Firefox</option><option value="app.zen-browser.zen">Zen</option><option value="com.microsoft.edgemac">Edge</option></select></label>
+      <option value="">Choose a browser</option><option value="com.apple.Safari" disabled>Safari · unavailable (not accepted)</option><option value="com.google.Chrome">Chrome</option><option value="org.mozilla.firefox">Firefox</option><option value="app.zen-browser.zen">Zen</option><option value="com.microsoft.edgemac">Edge</option></select></label><p className="muted small">Safari automation is unavailable. Other browser workflows remain experimental and require a verified window, origin and reviewed actions.</p>
       <label>Address<input value={browserURL} maxLength={2048} disabled={!!busy} onChange={e=>setBrowserURL(e.target.value)}/></label>
       <label className="automation-consent"><input type="checkbox" checked={browserConsent} disabled={!!busy} onChange={e=>setBrowserConsent(e.target.checked)}/>Create and focus a new window at this address, and allow local reading of that window. Existing tabs are not used.</label>
-      <button disabled={!!busy||!browserConsent||!permission?.accessibility||!permission?.key_events} onClick={()=>void action('Opening a verified new browser window…',()=>rpc<Scope>({op:'new_browser',browser,url:browserURL,confirmed:browserConsent}),r=>{
+      <button disabled={!!busy||!browser||!browserConsent||!permission?.accessibility||!permission?.key_events} onClick={()=>void action('Opening a verified new browser window…',()=>rpc<Scope>({op:'new_browser',browser,url:browserURL,confirmed:browserConsent}),r=>{
         setScope(r);setPlan(null);setCapture(null);setWindows([]);setReadConsent(true);setModelConsent(false);setCaptureConsent(false);setPid(String(r.pid));
         setApps(previous=>previous.some(a=>a.pid===r.pid)?previous:[...previous,{pid:r.pid,name:r.app,bundle_id:r.bundle_id,allowed:true}]);
       })}>Open and scope new browser window</button><p className="muted small">Requires Accessibility and keyboard-event permission. HTTPS or loopback HTTP only. Later actions stay on the selected origin; cross-origin transitions require a new scope.</p></details>

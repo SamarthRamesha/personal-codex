@@ -24,7 +24,7 @@ jobs:
         # The recovery tier and the disaster-recovery drill skip without this wheel. CI installs it
         # so those paths run here instead of reporting a skip as a pass.
         # Quoted: an unquoted ':all:' followed by a space is valid pip but invalid YAML here.
-        run: "python -m pip install --only-binary=:all: cryptography"
+        run: "python -m pip install --only-binary=:all: -r requirements-recovery.txt"
       - name: Isolated backend and HTTP regression
         env:
           PERSONAL_CODEX_HTTP_TESTS: '1'

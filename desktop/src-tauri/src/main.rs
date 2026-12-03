@@ -9,6 +9,8 @@ use url::Url;
 mod native_project;
 mod mac_actions;
 mod automation;
+#[cfg(test)]
+mod dependency_security;
 use automation::{automation_ipc, stop_mac_automation, automation_activity, plan_mac_automation};
 use mac_actions::{mac_applications, prepare_mac_app, choose_mac_item, cancel_mac_action, execute_mac_action};
 use native_project::{attach_project_file, choose_project_folder, create_selected_project,

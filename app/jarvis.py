@@ -13,6 +13,7 @@ import json
 import re
 import socket
 import ssl
+import stat
 import subprocess
 import threading
 from pathlib import Path
@@ -40,7 +41,8 @@ def endpoint(value):
                 or parsed.path not in ('','/') or parsed.query or parsed.fragment
                 or not parsed.hostname or not tailnet_address(parsed.hostname)):
             raise ValueError('Use ssh://existing-user@Tailscale-IP, without a password or path')
-        return 'ssh://' + parsed.username + '@' + parsed.hostname
+        host='['+parsed.hostname+']' if ':' in parsed.hostname else parsed.hostname
+        return 'ssh://' + parsed.username + '@' + host
     if (parsed.scheme != "https" or not _HOST.fullmatch(parsed.netloc)
             or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
         raise ValueError("Use https://device.tailnet.ts.net without ports, credentials or paths")
@@ -73,14 +75,42 @@ def connection(host, port, timeout):
     return PrivateConnection(host, port, timeout=timeout, context=ssl.create_default_context())
 
 
+def validated_ssh_identity(value):
+    """Validate only file metadata; SSH alone reads the selected private key."""
+    if not isinstance(value,str) or not value or len(value)>1024 or any(ord(c)<32 or ord(c)==127 for c in value):
+        raise ValueError('Choose an existing private SSH key under your home .ssh directory')
+    home=Path.home().absolute();root=home/'.ssh'
+    path=Path(value).expanduser()
+    if not path.is_absolute() or '..' in path.parts or root not in path.parents:
+        raise ValueError('Choose an existing private SSH key under your home .ssh directory')
+    try:
+        current=home
+        for part in path.relative_to(home).parts:
+            current=current/part;info=current.lstat()
+            if stat.S_ISLNK(info.st_mode):raise ValueError('SSH key aliases are not accepted')
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_nlink!=1 or info.st_mode&0o077:
+            raise ValueError('SSH key must be a private owner-only regular file')
+    except OSError:
+        raise ValueError('Selected SSH identity is unavailable') from None
+    return str(path)
+
+
+def ssh_identity_options(value=None):
+    if value is not None:return ['-i',validated_ssh_identity(value)]
+    # Compatibility with the accepted owner's installation. A new installation
+    # without that file uses OpenSSH's standard identity names and existing agent.
+    legacy=Path.home()/'.ssh/personal_codex_jarvis_2026'
+    if os.path.lexists(legacy):return ['-i',validated_ssh_identity(str(legacy))]
+    return []
+
+
 class SSHPipe:
     """Authenticated SSH stdio forwarding; no Mac listener, proxy or remote shell."""
-    def __init__(self, address, timeout):
+    def __init__(self, address, timeout, identity=None):
         parsed = urlsplit(endpoint(address))
-        identity = Path.home()/'.ssh/personal_codex_jarvis_2026'
         self.process = subprocess.Popen(['/usr/bin/ssh','-F','/dev/null','-T','-oBatchMode=yes',
             '-oStrictHostKeyChecking=yes','-oIdentitiesOnly=yes','-oForwardAgent=no','-oConnectTimeout=8',
-            '-i',str(identity),'-W','127.0.0.1:8792',parsed.username+'@'+parsed.hostname],
+            *ssh_identity_options(identity),'-W','127.0.0.1:8792',parsed.username+'@'+parsed.hostname],
             stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         self.readers=0;self.owner_open=True;self.terminated=False;self.lock=threading.RLock()
         self.stderr_lock=threading.Lock();self.stderr_prefix=bytearray();self.stderr_done=threading.Event()
@@ -159,10 +189,11 @@ class SSHPipe:
 
 
 class SSHConnection(http.client.HTTPConnection):
-    def __init__(self, address, timeout):
+    def __init__(self, address, timeout, identity=None):
         super().__init__('127.0.0.1',8792,timeout=timeout)
         self.address=endpoint(address)
-    def connect(self): self.sock=SSHPipe(self.address,self.timeout)
+        self.identity=identity
+    def connect(self): self.sock=SSHPipe(self.address,self.timeout,self.identity)
     def request(self,*args,**kwargs):
         try:return super().request(*args,**kwargs)
         except (OSError,http.client.HTTPException):
@@ -178,13 +209,16 @@ class SSHConnection(http.client.HTTPConnection):
             raise
 
 
-def catalogue(address, token, stop_check=None):
+def catalogue(address, token, stop_check=None, ssh_identity=None):
     address = endpoint(address)
     if (not isinstance(token, str) or not 32 <= len(token) <= 512
             or not token.isascii() or any(c.isspace() for c in token)):
         raise ValueError("A private inference credential is required")
     ssh = address.startswith('ssh://')
-    conn = SSHConnection(address,10) if ssh else connection(urlsplit(address).hostname, 443, 5)
+    if ssh_identity is not None:
+        if not ssh:raise ValueError('An SSH identity requires an SSH connection')
+        validated_ssh_identity(ssh_identity)
+    conn = SSHConnection(address,10,ssh_identity) if ssh else connection(urlsplit(address).hostname, 443, 5)
     guard=providers._StreamGuard(conn,stop_check or (lambda:False),12)
     reply=None
     try:
@@ -219,10 +253,10 @@ def catalogue(address, token, stop_check=None):
         conn.close()
 
 
-def remember(address, token, models, auto_fallback=True):
+def remember(address, token, models, auto_fallback=True, ssh_identity=None):
     address = endpoint(address)
     with _LOCK:
-        value = (token, tuple(models), bool(auto_fallback))
+        value = (token, tuple(models), bool(auto_fallback), ssh_identity)
         if _SESSIONS.get(address) != value: _SESSIONS[address] = value
         _FALLBACK_APPROVALS[address]=bool(auto_fallback)
 
@@ -249,8 +283,8 @@ def fallback_enabled(provider):
 def refresh_catalogue(provider):
     with _LOCK: session = _SESSIONS.get(provider.get('endpoint'))
     if not session: raise providers.ProviderTransportError('Reconnect JARVIS in Settings; credential is not saved on disk')
-    models = catalogue(provider['endpoint'], session[0])
-    remember(provider['endpoint'], session[0], models, session[2])
+    models = catalogue(provider['endpoint'], session[0], ssh_identity=session[3])
+    remember(provider['endpoint'], session[0], models, session[2],session[3])
     return models
 
 
@@ -262,7 +296,7 @@ def transport_for(provider):
     ssh = address.startswith('ssh://')
     if ssh:
         adapter = providers.OpenAIStreamTransport(timeout=120,secret_ref='PRIVATE_SESSION',
-            secret_reader=lambda _:session[0],connection_factory=lambda host,port,timeout:SSHConnection(address,timeout))
+            secret_reader=lambda _:session[0],connection_factory=lambda host,port,timeout:SSHConnection(address,timeout,session[3]))
     else:
         adapter = providers.OllamaStreamTransport(timeout=120, connection_factory=connection,
             headers={"Authorization": "Bearer " + session[0]})
@@ -322,7 +356,8 @@ class AutoConnection:
             with self.lock:
                 if cancelled():return
                 authorize_local_fallback(data['endpoint'],data.get('auto_fallback',True))
-            models=catalogue(data['endpoint'],data['token'],stop_check=cancelled)
+            identity={'ssh_identity':data['ssh_identity']} if 'ssh_identity' in data else {}
+            models=catalogue(data['endpoint'],data['token'],stop_check=cancelled,**identity)
             if not models:raise ValueError('No approved models')
             with self.lock:
                 if self.paused or epoch!=self.epoch or self.stop.is_set():return

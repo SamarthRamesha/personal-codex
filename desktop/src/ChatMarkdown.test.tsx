@@ -1,6 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { ChatMarkdown } from './ChatMarkdown';
+import katex from 'katex';
+
+test('the math renderer ignores inherited trust instead of enabling external links',()=>{
+  const options=Object.assign(Object.create({trust:true}),{throwOnError:false});
+  const html=katex.renderToString(String.raw`\href{https://synthetic.invalid}{test}`,options);
+  expect(html).not.toContain('href="https://synthetic.invalid"');
+});
 
 test('study answers render tables and math without loading links or remote images', () => {
   const text = '| Quantity | Formula |\n| --- | --- |\n| Delay | $d/v$ |\n\n[Source](https://example.com/)\n\n![Remote](https://example.com/test.png)';
